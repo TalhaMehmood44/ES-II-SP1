@@ -1,0 +1,341 @@
+import time
+import tkinter as tk
+import cv2
+from PIL import Image, ImageTk
+
+import single_leg_stance_coach as base
+import plank_coach as pk
+from core.plank_ghost_engine import PlankGhostCoach
+from core.exercise_simulator import ExerciseSimulationWidget
+from gui.exercise_rules_modal import ExerciseRulesModal
+
+
+class PlankTrainingScreen(tk.Frame):
+    """Live Side-View Plank Hold screen with Tip, Simulation & Rules tabs."""
+
+    def __init__(self, parent, controller, user_data: dict):
+        super().__init__(parent, bg="#0B1120")
+        self.controller = controller
+        self.user_data = user_data
+        self._running = False
+        self._last_t = time.perf_counter()
+        self.rules_modal = None
+        self.active_tab = "TIP"
+
+        self.cam = base.CameraManager()
+        self.detector = base.PoseDetector()
+        self.speech = base.SpeechFeedback(enabled=True)
+        self.recorder = pk.PlankCsvRecorder()
+        self.session = pk.PlankSession(self.speech, self.recorder)
+        self.ghost = PlankGhostCoach()
+
+        self._build_ui()
+        self._bind_shortcuts()
+        self._start_loop()
+
+    def _bind_shortcuts(self):
+        top_win = self.winfo_toplevel()
+        top_win.bind("<KeyPress-i>", lambda _e: self._toggle_rules_modal())
+        top_win.bind("<KeyPress-I>", lambda _e: self._toggle_rules_modal())
+        top_win.bind("<KeyPress-s>", lambda _e: self._select_tab("SIM" if self.active_tab == "TIP" else "TIP"))
+        top_win.bind("<KeyPress-S>", lambda _e: self._select_tab("SIM" if self.active_tab == "TIP" else "TIP"))
+        top_win.bind("<Escape>", lambda _e: self._close_rules_modal())
+
+    def _unbind_shortcuts(self):
+        try:
+            top_win = self.winfo_toplevel()
+            for seq in ("<KeyPress-i>", "<KeyPress-I>", "<KeyPress-s>", "<KeyPress-S>", "<Escape>"):
+                top_win.unbind(seq)
+        except Exception:
+            pass
+
+    def _toggle_rules_modal(self):
+        if self.rules_modal is not None and self.rules_modal.winfo_exists():
+            self._close_rules_modal()
+            return
+        self.rules_modal = ExerciseRulesModal(
+            self,
+            guide_key="plank",
+            on_close=lambda: setattr(self, "rules_modal", None),
+        )
+        self.rules_modal.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.78, relheight=0.80)
+        self.rules_modal.lift()
+
+    def _close_rules_modal(self):
+        if self.rules_modal is not None and self.rules_modal.winfo_exists():
+            self.rules_modal.close()
+        self.rules_modal = None
+
+    def _select_tab(self, tab: str):
+        self.active_tab = tab
+        if tab == "SIM":
+            self.btn_tab_tip.config(bg="#78350F", fg="#FDE68A")
+            self.btn_tab_sim.config(bg="#1E293B", fg="#38BDF8")
+            self.lbl_tip.pack_forget()
+            self.sim_widget.pack(fill="both", expand=True)
+        else:
+            self.btn_tab_tip.config(bg="#1E293B", fg="#FACC15")
+            self.btn_tab_sim.config(bg="#78350F", fg="#FDE68A")
+            self.sim_widget.pack_forget()
+            self.lbl_tip.pack(fill="both", expand=True)
+
+    def _build_ui(self):
+        top = tk.Frame(self, bg="#111827", padx=12, pady=8)
+        top.pack(side="top", fill="x")
+
+        tk.Label(
+            top,
+            text="PLANK HOLD (SIDE VIEW)",
+            font=("Ubuntu", 12, "bold"),
+            fg="#38BDF8",
+            bg="#111827",
+        ).pack(side="left", padx=(4, 12))
+
+        self.btn_mode = tk.Button(
+            top,
+            text="Mode: Toes",
+            font=("Ubuntu", 9, "bold"),
+            bg="#0D9488",
+            fg="white",
+            relief="flat",
+            cursor="hand2",
+            padx=10,
+            pady=5,
+            command=self._toggle_mode,
+        )
+        self.btn_mode.pack(side="left", padx=4)
+
+        self.btn_dir = tk.Button(
+            top,
+            text="Facing: LEFT",
+            font=("Ubuntu", 9, "bold"),
+            bg="#1D4ED8",
+            fg="white",
+            relief="flat",
+            cursor="hand2",
+            padx=10,
+            pady=5,
+            command=self._toggle_direction,
+        )
+        self.btn_dir.pack(side="left", padx=4)
+
+        self.btn_voice = tk.Button(
+            top,
+            text="Voice: ON",
+            font=("Ubuntu", 9, "bold"),
+            bg="#0284C7",
+            fg="white",
+            relief="flat",
+            cursor="hand2",
+            padx=10,
+            pady=5,
+            command=self._toggle_voice,
+        )
+        self.btn_voice.pack(side="left", padx=4)
+
+        tk.Button(
+            top,
+            text="■ Finish",
+            font=("Ubuntu", 9, "bold"),
+            bg="#DC2626",
+            fg="white",
+            relief="flat",
+            cursor="hand2",
+            padx=14,
+            pady=5,
+            command=self._finish_session,
+        ).pack(side="right", padx=4)
+
+        body = tk.Frame(self, bg="#0B1120")
+        body.pack(side="top", fill="both", expand=True, padx=10, pady=10)
+
+        right_panel = tk.Frame(body, bg="#0B1120", width=360)
+        right_panel.pack(side="right", fill="y", padx=(12, 0))
+        right_panel.pack_propagate(False)
+
+        self.video_frame = tk.Frame(body, bg="#000000", bd=0, highlightthickness=0)
+        self.video_frame.pack(side="left", fill="both", expand=True)
+        self.video_frame.pack_propagate(False)
+
+        self.video_label = tk.Label(self.video_frame, bg="#000000", bd=0, highlightthickness=0)
+        self.video_label.pack(fill="both", expand=True)
+
+        grid = tk.Frame(right_panel, bg="#0B1120")
+        grid.pack(fill="x")
+        grid.columnconfigure(0, weight=1, uniform="cards")
+        grid.columnconfigure(1, weight=1, uniform="cards")
+
+        self.lbl_mode = self._make_card(grid, 0, 0, "PLANK MODE", "TOES", "#FACC15")
+        self.lbl_sets = self._make_card(grid, 0, 1, "SETS", "0", "#38BDF8")
+        self.lbl_hold = self._make_card(grid, 1, 0, "VALID HOLD (s)", "0.00", "#22C55E")
+        self.lbl_angle = self._make_card(grid, 1, 1, "BODY ALIGN", "--°", "#C084FC")
+
+        self.status_box = tk.Frame(right_panel, bg="#0D9488", pady=12, padx=12)
+        self.status_box.pack(fill="x", pady=(10, 10))
+        self.lbl_status = tk.Label(
+            self.status_box,
+            text="ALIGN BODY SIDEWAYS ON MAT",
+            font=("Ubuntu", 11, "bold"),
+            fg="white",
+            bg="#0D9488",
+            wraplength=324,
+            justify="left",
+        )
+        self.lbl_status.pack(anchor="w")
+
+        # Orange / Amber Panel with 3 Tabs: TIP | SIM [S] | RULES [I]
+        tip_box = tk.Frame(right_panel, bg="#B45309", padx=10, pady=10)
+        tip_box.pack(fill="both", expand=True)
+
+        tab_bar = tk.Frame(tip_box, bg="#92400E", padx=6, pady=5)
+        tab_bar.pack(fill="x", pady=(0, 8))
+
+        self.btn_tab_tip = tk.Button(
+            tab_bar,
+            text="💡 TIP",
+            font=("Ubuntu", 8, "bold"),
+            bg="#1E293B",
+            fg="#FACC15",
+            relief="flat",
+            cursor="hand2",
+            padx=9,
+            pady=3,
+            command=lambda: self._select_tab("TIP"),
+        )
+        self.btn_tab_tip.pack(side="left", padx=(0, 4))
+
+        self.btn_tab_sim = tk.Button(
+            tab_bar,
+            text="🎬 SIM [S]",
+            font=("Ubuntu", 8, "bold"),
+            bg="#78350F",
+            fg="#FDE68A",
+            relief="flat",
+            cursor="hand2",
+            padx=9,
+            pady=3,
+            command=lambda: self._select_tab("SIM"),
+        )
+        self.btn_tab_sim.pack(side="left", padx=4)
+
+        tk.Button(
+            tab_bar,
+            text="📋 RULES [I]",
+            font=("Ubuntu", 8, "bold"),
+            bg="#78350F",
+            fg="#FDE68A",
+            relief="flat",
+            cursor="hand2",
+            padx=9,
+            pady=3,
+            command=self._toggle_rules_modal,
+        ).pack(side="right")
+
+        self.lbl_tip = tk.Label(
+            tip_box,
+            text="Tip: Lie sideways (LEFT or RIGHT profile) on the mat and hold a straight 180° body line.",
+            font=("Ubuntu", 11, "bold"),
+            fg="#FEF3C7",
+            bg="#B45309",
+            wraplength=328,
+            justify="left",
+            anchor="nw",
+        )
+        self.lbl_tip.pack(fill="both", expand=True)
+
+        self.sim_widget = ExerciseSimulationWidget(
+            tip_box,
+            exercise_key="plank",
+            get_facing_fn=lambda: self.session.facing_dir,
+            get_mode_fn=lambda: self.session.plank_mode,
+        )
+
+    @staticmethod
+    def _make_card(parent, r: int, c: int, title: str, initial: str, color: str) -> tk.Label:
+        card = tk.Frame(parent, bg="#1E293B", padx=12, pady=10)
+        card.grid(row=r, column=c, sticky="nsew", padx=4, pady=4)
+        tk.Label(card, text=title, font=("Ubuntu", 8, "bold"), fg="#94A3B8", bg="#1E293B").pack(anchor="w")
+        val_lbl = tk.Label(card, text=initial, font=("Ubuntu", 16, "bold"), fg=color, bg="#1E293B")
+        val_lbl.pack(anchor="w", pady=(4, 0))
+        return val_lbl
+
+    def _toggle_mode(self):
+        self.session.plank_mode = "Knees" if self.session.plank_mode == "Toes" else "Toes"
+        self.btn_mode.config(text=f"Mode: {self.session.plank_mode}")
+
+    def _toggle_direction(self):
+        self.session.auto_direction = False
+        new_dir = "RIGHT" if self.session.facing_dir == "LEFT" else "LEFT"
+        self.session.facing_dir = new_dir
+        self.btn_dir.config(text=f"Facing: {new_dir}")
+
+    def _toggle_voice(self):
+        on = self.speech.toggle()
+        self.btn_voice.config(text=f"Voice: {'ON' if on else 'OFF'}", bg="#0284C7" if on else "#475569")
+
+    def _start_loop(self):
+        self._running = True
+        self._last_t = time.perf_counter()
+        self._tick()
+
+    def _tick(self):
+        if not self._running:
+            return
+
+        now = time.perf_counter()
+        dt = base.clip(now - self._last_t, 0.0, 0.25)
+        self._last_t = now
+
+        if not self.cam.is_open:
+            self.cam.ensure_open(now)
+        frame = self.cam.read(now) if self.cam.is_open else None
+
+        if frame is not None:
+            h, w = frame.shape[:2]
+            pf = self.detector.detect(frame, now)
+            self.session.update(pf, now, dt, w, h, mirror=True)
+
+            canvas = cv2.flip(frame, 1)
+            pk.draw_plank_skeleton(canvas, pf, self.session.form_status, person_valid=self.session.person_valid, mirror=True)
+            self.ghost.draw_ghost_overlay(canvas, pf, self.session, mirror=True)
+
+            self.btn_mode.config(text=f"Mode: {self.session.plank_mode}")
+            self.btn_dir.config(text=f"Facing: {self.session.facing_dir}")
+            self.lbl_mode.config(text=self.session.plank_mode.upper())
+            self.lbl_sets.config(text=str(self.session.set_count))
+            self.lbl_hold.config(text=f"{self.session.correct_duration_sec:.2f}")
+            ang = self.session.metrics.body_angle_deg
+            self.lbl_angle.config(text=f"{ang:.1f}°" if ang is not None else "--°")
+
+            banner_bg = (
+                "#16A34A" if self.session.form_status == "GOOD"
+                else ("#D97706" if self.session.form_status == "WARNING"
+                      else ("#DC2626" if self.session.form_status == "BAD" else "#0D9488"))
+            )
+            self.status_box.config(bg=banner_bg)
+            self.lbl_status.config(text=self.session.status_banner, bg=banner_bg)
+            self.lbl_tip.config(text=f"Tip: {self.session.tip_text}")
+
+            box_w = self.video_frame.winfo_width()
+            box_h = self.video_frame.winfo_height()
+            if box_w > 50 and box_h > 50:
+                rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
+                img_pil = Image.fromarray(rgb).resize((box_w, box_h), Image.Resampling.BILINEAR)
+                img_tk = ImageTk.PhotoImage(image=img_pil)
+                self.video_label.img_tk = img_tk
+                self.video_label.config(image=img_tk)
+
+        if self.active_tab == "SIM":
+            self.sim_widget.render_tick()
+
+        self.after(15, self._tick)
+
+    def _finish_session(self):
+        self._running = False
+        self._close_rules_modal()
+        self._unbind_shortcuts()
+        self.session.finalize()
+        self.speech.shutdown()
+        self.cam.release()
+        self.detector.close()
+        self.controller.show_dashboard(self.user_data)

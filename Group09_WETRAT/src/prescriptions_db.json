@@ -1,0 +1,32 @@
+{
+  "talha": [
+    {
+      "key": "single_leg_stance",
+      "name": "Single-Leg Stance",
+      "target": "3 x 10s",
+      "rule": "Limit: < 5° spine tilt",
+      "enabled": true
+    },
+    {
+      "key": "squat",
+      "name": "Bodyweight Squat",
+      "target": "15 reps",
+      "rule": "Goal: >= 80° knee bend",
+      "enabled": true
+    },
+    {
+      "key": "plank",
+      "name": "Plank Hold",
+      "target": "2 x 20s",
+      "rule": "Align: 166°–194° line",
+      "enabled": true
+    },
+    {
+      "key": "walking",
+      "name": "Walking Posture",
+      "target": "5 mins",
+      "rule": "Sway: < 5° trunk lean",
+      "enabled": true
+    }
+  ]
+}

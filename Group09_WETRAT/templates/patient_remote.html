@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WETRAT Posture Coach — Live Patient Monitor & Doctor Protocol</title>
+  <style>
+    :root {
+      --bg: #090D16;
+      --card: #0F172A;
+      --inner: #131C31;
+      --border: #1E293B;
+      --cyan: #22D3EE;
+      --blue: #38BDF8;
+      --purple: #8B5CF6;
+      --green: #10B981;
+      --amber: #F59E0B;
+      --red: #EF4444;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 16px;
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+    .privacy-banner {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6EE7B7;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .header-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-card h1 {
+      font-size: 18px;
+      color: var(--blue);
+      letter-spacing: 0.4px;
+    }
+    .header-card p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .live-badge {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      background: #1E293B;
+      color: var(--muted);
+      border: 1px solid #334155;
+    }
+    .live-badge.active {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34D399;
+      border: 1px solid #10B981;
+    }
+    .live-badge.offline {
+      background: rgba(239, 68, 68, 0.16);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .panel::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 16px; right: 16px;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .panel.cyan::before { background: var(--cyan); }
+    .panel.purple::before { background: var(--purple); }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .canvas-wrap {
+      background: #060911;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .standby-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: rgba(6, 9, 17, 0.94);
+    }
+    .standby-overlay .status-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--blue);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .standby-overlay.is-offline .status-pill {
+      background: rgba(239, 68, 68, 0.18);
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .standby-overlay h3 {
+      color: var(--text);
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+    .standby-overlay p {
+      color: var(--muted);
+      font-size: 12.5px;
+      max-width: 340px;
+      line-height: 1.5;
+    }
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .t-box {
+      background: var(--inner);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .t-box .lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .t-box .val { font-size: 14px; font-weight: 700; color: var(--cyan); margin-top: 3px; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: var(--inner);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .kpi .num { font-size: 20px; font-weight: 800; }
+    .kpi .cap { font-size: 10px; color: var(--muted); font-weight: 700; margin-top: 3px; }
+
+    /* Interactive Analytics Box (Chart | Graph | Pie Chart | Doctor Rec + Pull-Down) */
+    .analytics-box {
+      background: var(--inner);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .analytics-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .viz-tabs {
+      display: inline-flex;
+      background: #090D16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .viz-tab {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .viz-tab:hover {
+      color: var(--text);
+    }
+    .viz-tab.active {
+      background: var(--purple);
+      color: #FFFFFF;
+    }
+    .viz-tab[data-mode="doc_rec"].active {
+      background: var(--green);
+      color: #06281E;
+    }
+    .viz-select {
+      background: #090D16;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+    .viz-canvas-box {
+      background: #090D16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      height: 225px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+    .doc-rec-box {
+      background: #090D16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      height: 225px;
+      width: 100%;
+      padding: 12px;
+      overflow-y: auto;
+      display: none;
+    }
+    .rec-item {
+      background: #131C31;
+      border-left: 3px solid var(--green);
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
+    }
+    .rec-item .rec-meta {
+      font-size: 10.5px;
+      color: #6EE7B7;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .rec-item .rec-text {
+      font-size: 12px;
+      color: #E2E8F0;
+      line-height: 1.45;
+    }
+    .viz-reading-bar {
+      margin-top: 10px;
+      background: #090D16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .viz-reading-title {
+      color: var(--blue);
+      font-weight: 700;
+    }
+    .viz-reading-stats {
+      color: #CBD5E1;
+      font-weight: 600;
+    }
+
+    /* Full-Width Scroll-Down Sections */
+    .records-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .records-section::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 16px; right: 16px;
+      height: 3px;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+    }
+    .records-section.green-top::before {
+      background: linear-gradient(90deg, var(--green), var(--cyan));
+    }
+    .records-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .records-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 780px;
+    }
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding: 11px 12px;
+      background: var(--inner);
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.65);
+      color: #E2E8F0;
+    }
+    tr:hover td {
+      background: rgba(30, 41, 59, 0.35);
+    }
+    .pill-pass {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 10.5px;
+      display: inline-block;
+    }
+    .pill-rev {
+      background: rgba(245, 158, 11, 0.18);
+      color: #FBBF24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 10.5px;
+      display: inline-block;
+    }
+    .pill-assess-ok {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7DD3FC;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 11px;
+      display: inline-block;
+    }
+    .pill-assess-warn {
+      background: rgba(239, 68, 68, 0.16);
+      color: #FCA5A5;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 11px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div class="privacy-banner">
+    <span>🔒 PRIVACY-BY-DESIGN SHIELD ACTIVE — Skeleton Landmarks &amp; Biomechanics Only</span>
+    <span>Camera video &amp; face never leave patient's device</span>
+  </div>
+
+  <div class="header-card">
+    <div>
+      <h1 id="patientHeader">PATIENT: Loading...</h1>
+      <p id="patientVitals">Gender: -- | DOB: -- | Height: -- cm | Weight: -- kg</p>
+    </div>
+    <div id="liveBadge" class="live-badge">● CHECKING STATUS...</div>
+  </div>
+
+  <!-- Top Row: Left Live Skeleton Monitor | Right KPIs + Chart / Graph / Pie Chart / Doctor Rec -->
+  <div class="grid">
+    <div class="panel cyan">
+      <div class="panel-title">
+        <span>🦴 LIVE EXERCISE SKELETON MONITOR</span>
+        <span id="exerciseTag" style="color: var(--cyan); font-size: 12px;">Standby</span>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="skeletonCanvas" width="640" height="480"></canvas>
+        <div id="standbyOverlay" class="standby-overlay">
+          <div id="overlayPill" class="status-pill">STANDBY</div>
+          <h3 id="overlayTitle">Dashboard Mode — Camera Stream Off</h3>
+          <p id="overlayDesc">
+            The patient is currently on their dashboard. When they start an exercise,
+            their live stick-figure skeleton will appear here automatically.
+          </p>
+        </div>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="t-box">
+          <div class="lbl">POSTURE STATUS</div>
+          <div class="val" id="telStatus" style="color: var(--green);">STANDBY</div>
+        </div>
+        <div class="t-box">
+          <div class="lbl">TRUNK TILT</div>
+          <div class="val" id="telTrunk">0.0°</div>
+        </div>
+        <div class="t-box">
+          <div class="lbl">KNEE ANGLE</div>
+          <div class="val" id="telKnee">0.0°</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel purple">
+      <div class="panel-title">
+        <span>📊 PATIENT DASHBOARD &amp; CLINICAL ANALYTICS</span>
+        <span id="lastSeenTag" style="color: var(--muted); font-size: 11px;">Auto-syncing</span>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="num" id="kpiSessions" style="color: var(--blue);">0</div>
+          <div class="cap">SESSIONS</div>
+        </div>
+        <div class="kpi">
+          <div class="num" id="kpiReps" style="color: var(--purple);">0</div>
+          <div class="cap">REPS</div>
+        </div>
+        <div class="kpi">
+          <div class="num" id="kpiBalance" style="color: var(--green);">0</div>
+          <div class="cap">BALANCE / HOLD</div>
+        </div>
+        <div class="kpi">
+          <div class="num" id="kpiAcc" style="color: var(--amber);">0%</div>
+          <div class="cap">ACCURACY</div>
+        </div>
+      </div>
+
+      <!-- Four Tabs: Chart | Graph | Pie Chart | Doctor Rec + Pull-Down Selector -->
+      <div class="analytics-box">
+        <div class="analytics-toolbar">
+          <div class="viz-tabs">
+            <button type="button" class="viz-tab active" data-mode="chart" onclick="setVizMode('chart')">Chart</button>
+            <button type="button" class="viz-tab" data-mode="graph" onclick="setVizMode('graph')">Graph</button>
+            <button type="button" class="viz-tab" data-mode="pie" onclick="setVizMode('pie')">Pie Chart</button>
+            <button type="button" class="viz-tab" data-mode="doc_rec" onclick="setVizMode('doc_rec')">Doctor Rec</button>
+          </div>
+
+          <select id="metricSelector" class="viz-select" onchange="renderAnalytics()">
+            <option value="exercise_mix">Exercise Breakdown (All Activities)</option>
+            <option value="accuracy_trend">Form Accuracy % Over Sessions</option>
+            <option value="angle_readings">Joint &amp; Trunk Angle Readings (°)</option>
+            <option value="pass_vs_review">Form Check (PASS vs. REVIEW)</option>
+            <option value="Single-Leg Stance">Single-Leg Stance Readings</option>
+            <option value="Bodyweight Squat">Bodyweight Squat Readings</option>
+            <option value="Plank Hold">Plank Hold Readings</option>
+            <option value="Walking Posture">Walking Posture Readings</option>
+          </select>
+        </div>
+
+        <div id="vizCanvasBox" class="viz-canvas-box">
+          <canvas id="analyticsCanvas" width="560" height="225"></canvas>
+        </div>
+
+        <div id="docRecBox" class="doc-rec-box"></div>
+
+        <div class="viz-reading-bar">
+          <span class="viz-reading-title" id="vizReadingTitle">Chart Reading: Exercise Breakdown</span>
+          <span class="viz-reading-stats" id="vizReadingStats">Waiting for data...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scroll Down Section 1: Doctor-Assigned Exercises & Completion Progress -->
+  <div class="records-section green-top">
+    <div class="records-header">
+      <h2>🩺 Doctor-Assigned Exercises — Prescribed Protocol &amp; Completion</h2>
+      <span id="assignedSummaryBadge" style="font-size:12px; color:#6EE7B7; font-weight:700;">Syncing protocol...</span>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>ASSIGNED EXERCISE</th>
+            <th>PRESCRIBED SETS</th>
+            <th>TARGET GOAL</th>
+            <th>CLINICAL POSTURE RULES</th>
+            <th>COMPLETED</th>
+            <th>ASSIGNED BY</th>
+            <th>STATUS</th>
+          </tr>
+        </thead>
+        <tbody id="assignedBody">
+          <tr><td colspan="7" style="text-align:center; color: var(--muted);">Loading doctor-assigned exercises...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Scroll Down Section 2: Full-Width Clinical Records Table -->
+  <div class="records-section">
+    <div class="records-header">
+      <h2 id="recordsTableTitle">Clinical Records — Patient Session Log</h2>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-size:11px; color:var(--muted); font-weight:700;">FILTER EXERCISE:</span>
+        <select id="tableFilterSelect" class="viz-select" onchange="renderRecordsTable()">
+          <option value="ALL">All Exercises</option>
+          <option value="Single-Leg Stance">Single-Leg Stance</option>
+          <option value="Bodyweight Squat">Bodyweight Squat</option>
+          <option value="Plank Hold">Plank Hold</option>
+          <option value="Walking Posture">Walking Posture</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>TIMESTAMP</th>
+            <th>EXERCISE</th>
+            <th>REPS / HOLD DURATION</th>
+            <th>JOINT / TRUNK ANGLE</th>
+            <th>SIDE / MODE</th>
+            <th>FORM CHECK</th>
+            <th>ASSESSMENT</th>
+          </tr>
+        </thead>
+        <tbody id="trialsBody">
+          <tr><td colspan="7" style="text-align:center; color: var(--muted);">Loading clinical records...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API_KEY = {{ api_key | tojson }};
+    const SKELETON_EDGES = [
+      [11, 12], [11, 23], [12, 24], [23, 24],
+      [11, 13], [13, 15],
+      [12, 14], [14, 16],
+      [23, 25], [25, 27], [27, 29], [27, 31],
+      [24, 26], [26, 28], [28, 30], [28, 32]
+    ];
+
+    let currentVizMode = "chart";
+    let cachedRecords = {
+      total_sessions: 0,
+      total_reps: 0,
+      balance_holds: 0,
+      accuracy_pct: 0,
+      pass_count: 0,
+      review_count: 0,
+      by_exercise: {},
+      assigned_exercises: [],
+      doctor_recommendations: [],
+      trials: []
+    };
+
+    const skelCanvas = document.getElementById("skeletonCanvas");
+    const skelCtx = skelCanvas.getContext("2d");
+
+    function drawSkeleton(landmarks, poseDetected) {
+      skelCtx.fillStyle = "#060911";
+      skelCtx.fillRect(0, 0, skelCanvas.width, skelCanvas.height);
+
+      skelCtx.strokeStyle = "rgba(30, 41, 59, 0.45)";
+      skelCtx.lineWidth = 1;
+      for (let x = 80; x < skelCanvas.width; x += 80) {
+        skelCtx.beginPath(); skelCtx.moveTo(x, 0); skelCtx.lineTo(x, skelCanvas.height); skelCtx.stroke();
+      }
+      for (let y = 80; y < skelCanvas.height; y += 80) {
+        skelCtx.beginPath(); skelCtx.moveTo(0, y); skelCtx.lineTo(skelCanvas.width, y); skelCtx.stroke();
+      }
+
+      if (!poseDetected || !landmarks || landmarks.length < 33) {
+        skelCtx.fillStyle = "#94A3B8";
+        skelCtx.font = "600 15px sans-serif";
+        skelCtx.textAlign = "center";
+        skelCtx.fillText("Exercise Active — Waiting for full body in camera frame...", skelCanvas.width / 2, skelCanvas.height / 2);
+        return;
+      }
+
+      skelCtx.strokeStyle = "#22D3EE";
+      skelCtx.lineWidth = 4;
+      skelCtx.lineCap = "round";
+      for (const [i, j] of SKELETON_EDGES) {
+        const a = landmarks[i];
+        const b = landmarks[j];
+        if (!a || !b || a.v < 0.35 || b.v < 0.35) continue;
+        skelCtx.beginPath();
+        skelCtx.moveTo(a.x * skelCanvas.width, a.y * skelCanvas.height);
+        skelCtx.lineTo(b.x * skelCanvas.width, b.y * skelCanvas.height);
+        skelCtx.stroke();
+      }
+
+      for (let idx = 11; idx < 33; idx++) {
+        const pt = landmarks[idx];
+        if (!pt || pt.v < 0.35) continue;
+        const px = pt.x * skelCanvas.width;
+        const py = pt.y * skelCanvas.height;
+        skelCtx.beginPath();
+        skelCtx.arc(px, py, 6, 0, Math.PI * 2);
+        skelCtx.fillStyle = (idx === 11 || idx === 12 || idx === 23 || idx === 24) ? "#10B981" : "#38BDF8";
+        skelCtx.fill();
+        skelCtx.lineWidth = 2;
+        skelCtx.strokeStyle = "#090D16";
+        skelCtx.stroke();
+      }
+    }
+
+    function setVizMode(mode) {
+      currentVizMode = mode;
+      document.querySelectorAll(".viz-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      renderAnalytics();
+    }
+
+    function renderDoctorRecTab() {
+      const canvasBox = document.getElementById("vizCanvasBox");
+      const recBox = document.getElementById("docRecBox");
+      canvasBox.style.display = "none";
+      recBox.style.display = "block";
+
+      const recs = cachedRecords.doctor_recommendations || [];
+      const assigned = cachedRecords.assigned_exercises || [];
+
+      document.getElementById("vizReadingTitle").textContent = "Doctor Recommendations & Clinical Guidance";
+      document.getElementById("vizReadingStats").textContent =
+        `${recs.length} clinical note(s)  |  ${assigned.length} assigned exercise(s)`;
+
+      let html = "";
+      if (recs.length) {
+        html += recs.map(r => `
+          <div class="rec-item">
+            <div class="rec-meta">🩺 ${r.doctor || "Clinician"} • ${r.focus || "Rehabilitation"} (${r.timestamp || "Recent"})</div>
+            <div class="rec-text">${r.note}</div>
+          </div>
+        `).join("");
+      } else {
+        html += `
+          <div class="rec-item">
+            <div class="rec-meta">🩺 Attending Clinician • Active Protocol Guidance</div>
+            <div class="rec-text">Complete the assigned exercises listed below at a slow, controlled tempo while maintaining upright spine alignment.</div>
+          </div>
+        `;
+      }
+
+      if (assigned.length) {
+        html += assigned.map(a => `
+          <div class="rec-item" style="border-left-color:#38BDF8;">
+            <div class="rec-meta" style="color:#7DD3FC;">📋 Assigned Target: ${a.exercise} (${a.sets} sets × ${a.target})</div>
+            <div class="rec-text">${a.rules} — Progress: <strong>${a.completed_count}/${a.sets} (${a.status})</strong></div>
+          </div>
+        `).join("");
+      }
+      recBox.innerHTML = html;
+    }
+
+    function buildSelectedSeries() {
+      const metric = document.getElementById("metricSelector").value;
+      const trials = cachedRecords.trials || [];
+      const byEx = cachedRecords.by_exercise || {};
+
+      if (metric === "exercise_mix") {
+        const labels = ["SLS", "Squat", "Plank", "Walking"];
+        const fullNames = ["Single-Leg Stance", "Bodyweight Squat", "Plank Hold", "Walking Posture"];
+        const values = fullNames.map(k => byEx[k] || 0);
+        const total = values.reduce((a, b) => a + b, 0);
+        return {
+          title: "Exercise Breakdown (Sessions per Activity)",
+          labels,
+          values,
+          colors: ["#38BDF8", "#8B5CF6", "#10B981", "#F59E0B"],
+          unit: "",
+          summary: `Total: ${total}  |  SLS: ${values[0]}  |  Squat: ${values[1]}  |  Plank: ${values[2]}  |  Walking: ${values[3]}`
+        };
+      }
+
+      if (metric === "pass_vs_review") {
+        const p = cachedRecords.pass_count || 0;
+        const r = cachedRecords.review_count || 0;
+        return {
+          title: "Form Check Ratio (PASS vs. REVIEW)",
+          labels: ["PASS", "REVIEW"],
+          values: [p, r],
+          colors: ["#10B981", "#F59E0B"],
+          unit: "",
+          summary: `PASS: ${p} trials  |  REVIEW: ${r} trials  |  Overall Accuracy: ${(cachedRecords.accuracy_pct || 0).toFixed(1)}%`
+        };
+      }
+
+      if (metric === "accuracy_trend") {
+        const chrono = [...trials].reverse().slice(-10);
+        if (!chrono.length) {
+          return { title: "Form Accuracy % Over Sessions", labels: ["S1"], values: [0], colors: ["#38BDF8"], unit: "%", summary: "No trials recorded yet." };
+        }
+        let passSoFar = 0;
+        const labels = [];
+        const values = [];
+        chrono.forEach((t, idx) => {
+          if (t.status === "PASS") passSoFar++;
+          labels.push(`S${idx + 1}`);
+          values.push(Math.round((passSoFar / (idx + 1)) * 1000) / 10);
+        });
+        const latest = values[values.length - 1];
+        return {
+          title: "Form Accuracy % Over Recent Sessions",
+          labels,
+          values,
+          colors: ["#38BDF8", "#22D3EE", "#10B981", "#8B5CF6"],
+          unit: "%",
+          summary: `Latest Accuracy: ${latest}%  |  Samples Shown: ${values.length} trials`
+        };
+      }
+
+      if (metric === "angle_readings") {
+        const chrono = [...trials].reverse().slice(-10);
+        if (!chrono.length) {
+          return { title: "Joint & Trunk Angle Readings (°)", labels: ["S1"], values: [0], colors: ["#10B981"], unit: "°", summary: "No angle readings yet." };
+        }
+        const labels = chrono.map((_, i) => `T${i + 1}`);
+        const values = chrono.map(t => Number(t.angle_num || 0));
+        const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+        const maxV = Math.max(...values).toFixed(1);
+        return {
+          title: "Joint & Trunk Angle Readings (°)",
+          labels,
+          values,
+          colors: ["#10B981", "#38BDF8", "#8B5CF6", "#F59E0B"],
+          unit: "°",
+          summary: `Mean Reading: ${avg}°  |  Peak Reading: ${maxV}°  |  Last: ${values[values.length - 1]}°`
+        };
+      }
+
+      const filtered = trials.filter(t => t.exercise === metric).reverse().slice(-10);
+      if (!filtered.length) {
+        return {
+          title: `${metric} — Angle Readings`,
+          labels: ["None"],
+          values: [0],
+          colors: ["#38BDF8"],
+          unit: "°",
+          summary: `No recorded trials for ${metric} yet.`
+        };
+      }
+      const labels = filtered.map((_, i) => `#${i + 1}`);
+      const values = filtered.map(t => Number(t.angle_num || 0));
+      const passSub = filtered.filter(t => t.status === "PASS").length;
+      const avg = (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1);
+      return {
+        title: `${metric} — Recent Angle Readings (°)`,
+        labels,
+        values,
+        colors: ["#22D3EE", "#8B5CF6", "#10B981", "#F59E0B"],
+        unit: "°",
+        summary: `${metric}: ${filtered.length} trials  |  Avg Angle: ${avg}°  |  Passed: ${passSub}/${filtered.length}`
+      };
+    }
+
+    function renderAnalytics() {
+      if (currentVizMode === "doc_rec") {
+        renderDoctorRecTab();
+        return;
+      }
+
+      document.getElementById("vizCanvasBox").style.display = "block";
+      document.getElementById("docRecBox").style.display = "none";
+
+      const canvas = document.getElementById("analyticsCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const ds = buildSelectedSeries();
+      const modeName = currentVizMode === "chart" ? "Chart" : (currentVizMode === "graph" ? "Graph" : "Pie Chart");
+      document.getElementById("vizReadingTitle").textContent = `${modeName}: ${ds.title}`;
+      document.getElementById("vizReadingStats").textContent = ds.summary;
+
+      const vals = ds.values;
+      const labels = ds.labels;
+      const palette = ds.colors;
+      const maxVal = Math.max(10, ...vals) * 1.15;
+
+      if (currentVizMode === "chart") {
+        const padL = 42, padR = 18, padT = 20, padB = 30;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        ctx.strokeStyle = "#1E293B";
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; g++) {
+          const gy = padT + (plotH * g / 4);
+          ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+          const tick = Math.round(maxVal * (1 - g / 4));
+          ctx.fillStyle = "#64748B";
+          ctx.font = "10px sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(`${tick}${ds.unit}`, padL - 6, gy + 3);
+        }
+
+        const slotW = plotW / Math.max(1, vals.length);
+        const barW = Math.min(48, slotW * 0.56);
+
+        vals.forEach((v, i) => {
+          const barH = Math.max(2, (v / maxVal) * plotH);
+          const bx = padL + i * slotW + (slotW - barW) / 2;
+          const by = padT + plotH - barH;
+          ctx.fillStyle = palette[i % palette.length];
+          ctx.beginPath();
+          ctx.roundRect(bx, by, barW, barH, [6, 6, 0, 0]);
+          ctx.fill();
+
+          ctx.fillStyle = "#F8FAFC";
+          ctx.font = "bold 10.5px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`${v}${ds.unit}`, bx + barW / 2, by - 5);
+
+          ctx.fillStyle = "#94A3B8";
+          ctx.font = "10.5px sans-serif";
+          ctx.fillText(labels[i], bx + barW / 2, h - 10);
+        });
+      } else if (currentVizMode === "graph") {
+        const padL = 42, padR = 22, padT = 22, padB = 30;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        ctx.strokeStyle = "#1E293B";
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; g++) {
+          const gy = padT + (plotH * g / 4);
+          ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+          const tick = Math.round(maxVal * (1 - g / 4));
+          ctx.fillStyle = "#64748B";
+          ctx.font = "10px sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(`${tick}${ds.unit}`, padL - 6, gy + 3);
+        }
+
+        const pts = vals.map((v, i) => ({
+          x: vals.length === 1 ? padL + plotW / 2 : padL + (plotW * i / (vals.length - 1)),
+          y: padT + plotH - (v / maxVal) * plotH,
+          v
+        }));
+
+        if (pts.length > 1) {
+          ctx.strokeStyle = "#22D3EE";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+          ctx.stroke();
+        }
+
+        pts.forEach((p, i) => {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#8B5CF6";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#F8FAFC";
+          ctx.stroke();
+
+          ctx.fillStyle = "#F8FAFC";
+          ctx.font = "bold 10px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`${p.v}${ds.unit}`, p.x, p.y - 9);
+
+          ctx.fillStyle = "#94A3B8";
+          ctx.font = "10px sans-serif";
+          ctx.fillText(labels[i], p.x, h - 10);
+        });
+      } else {
+        const total = vals.reduce((a, b) => a + Math.max(0, b), 0);
+        const cx = w * 0.34;
+        const cy = h * 0.5;
+        const radius = Math.min(w * 0.24, h * 0.38);
+
+        if (total <= 0) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 16;
+          ctx.stroke();
+          ctx.fillStyle = "#94A3B8";
+          ctx.font = "600 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("No Data", cx, cy + 4);
+        } else {
+          let startAngle = -Math.PI / 2;
+          vals.forEach((v, i) => {
+            if (v <= 0) return;
+            const slice = (v / total) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, startAngle, startAngle + slice);
+            ctx.closePath();
+            ctx.fillStyle = palette[i % palette.length];
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#090D16";
+            ctx.stroke();
+            startAngle += slice;
+          });
+        }
+
+        let ly = 28;
+        const lx = w * 0.60;
+        labels.slice(0, 6).forEach((lbl, i) => {
+          const val = vals[i] || 0;
+          const pct = total > 0 ? ((val / total) * 100).toFixed(0) : "0";
+          ctx.fillStyle = palette[i % palette.length];
+          ctx.fillRect(lx, ly - 9, 11, 11);
+          ctx.fillStyle = "#E2E8F0";
+          ctx.font = "600 11.5px sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(`${lbl}: ${val}${ds.unit} (${pct}%)`, lx + 18, ly);
+          ly += 24;
+        });
+      }
+    }
+
+    function renderAssignedTable() {
+      const tbody = document.getElementById("assignedBody");
+      const badge = document.getElementById("assignedSummaryBadge");
+      const list = cachedRecords.assigned_exercises || [];
+
+      if (!list.length) {
+        badge.textContent = "0 assigned exercises";
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:14px;">No doctor-assigned exercises configured yet.</td></tr>`;
+        return;
+      }
+
+      const completedCount = list.filter(a => a.status === "COMPLETED").length;
+      badge.textContent = `${completedCount}/${list.length} Assigned Exercises Completed`;
+
+      tbody.innerHTML = list.map(a => {
+        const pillCls = a.status === "COMPLETED" ? "pill-pass" : (a.status === "IN PROGRESS" ? "pill-assess-ok" : "pill-rev");
+        return `
+          <tr>
+            <td><strong>${a.exercise}</strong></td>
+            <td>${a.sets} sets</td>
+            <td style="color:var(--cyan);font-weight:700;">${a.target}</td>
+            <td>${a.rules}</td>
+            <td><strong>${a.completed_count} / ${a.sets}</strong></td>
+            <td>${a.assigned_by}</td>
+            <td><span class="${pillCls}">${a.status}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderRecordsTable() {
+      const filterVal = document.getElementById("tableFilterSelect").value;
+      const tbody = document.getElementById("trialsBody");
+      const all = cachedRecords.trials || [];
+      const rows = filterVal === "ALL" ? all : all.filter(t => t.exercise === filterVal);
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No clinical records logged for this filter yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(t => `
+        <tr>
+          <td>${t.raw_dt}</td>
+          <td><strong>${t.exercise}</strong></td>
+          <td>${t.result}</td>
+          <td style="color:var(--blue);font-weight:600;">${t.angle}</td>
+          <td>${t.side || "RIGHT"}</td>
+          <td><span class="${t.status === 'PASS' ? 'pill-pass' : 'pill-rev'}">${t.status}</span></td>
+          <td><span class="${t.status === 'PASS' ? 'pill-assess-ok' : 'pill-assess-warn'}">${t.assessment || t.status}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    async function pollLive() {
+      try {
+        const res = await fetch(`/api/live?key=${encodeURIComponent(API_KEY)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const badge = document.getElementById("liveBadge");
+        const overlay = document.getElementById("standbyOverlay");
+        const overlayPill = document.getElementById("overlayPill");
+        const overlayTitle = document.getElementById("overlayTitle");
+        const overlayDesc = document.getElementById("overlayDesc");
+        const tag = document.getElementById("exerciseTag");
+
+        if (!data.logged_in || data.presence === "OFFLINE") {
+          badge.textContent = "● PATIENT OFFLINE (WAITING)";
+          badge.className = "live-badge offline";
+          tag.textContent = "Offline";
+          overlay.style.display = "flex";
+          overlay.classList.add("is-offline");
+          overlayPill.textContent = "PATIENT LOGGED OUT — OFFLINE";
+          overlayTitle.textContent = "Patient is Currently Offline — Waiting for Login";
+          overlayDesc.textContent =
+            "The patient has logged out of the desktop app. You can still view their assigned exercises, doctor recommendations, charts, and clinical records below.";
+        } else if (data.exercise_active) {
+          badge.textContent = `● LIVE: ${data.exercise_name.toUpperCase()}`;
+          badge.className = "live-badge active";
+          tag.textContent = data.exercise_name;
+          overlay.style.display = "none";
+          overlay.classList.remove("is-offline");
+          drawSkeleton(data.landmarks, data.pose_detected);
+        } else {
+          badge.textContent = "● ONLINE — DASHBOARD STANDBY";
+          badge.className = "live-badge";
+          tag.textContent = "Standby";
+          overlay.style.display = "flex";
+          overlay.classList.remove("is-offline");
+          overlayPill.textContent = "ONLINE — STANDBY";
+          overlayTitle.textContent = "Dashboard Mode — Waiting for Exercise";
+          overlayDesc.textContent =
+            "The patient is logged in on their dashboard. As soon as they begin an exercise, their anonymized live skeleton will appear here automatically.";
+        }
+
+        const bio = data.biomechanics || {};
+        document.getElementById("telStatus").textContent = bio.status || (data.logged_in ? "STANDBY" : "OFFLINE");
+        document.getElementById("telTrunk").textContent = `${(bio.trunk_angle_deg || 0).toFixed(1)}°`;
+        document.getElementById("telKnee").textContent = `${(bio.knee_angle_deg || 0).toFixed(1)}°`;
+      } catch (e) {}
+    }
+
+    async function pollDashboard() {
+      try {
+        const res = await fetch(`/api/dashboard?key=${encodeURIComponent(API_KEY)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const p = data.patient || {};
+        const r = data.records || {};
+        cachedRecords = r;
+
+        const fullName = p.full_name || p.username || "Patient";
+        document.getElementById("patientHeader").textContent = `PATIENT: ${p.username || "patient"} (${fullName})`;
+        document.getElementById("patientVitals").textContent =
+          `Gender: ${p.gender || "--"}  |  DOB: ${p.dob || "--"}  |  Height: ${p.height_cm || "--"} cm  |  Weight: ${p.weight_kg || "--"} kg`;
+        document.getElementById("recordsTableTitle").textContent =
+          `Clinical Records — ${fullName} (@${p.username || "patient"})`;
+
+        if (data.last_seen && data.last_seen !== "--") {
+          document.getElementById("lastSeenTag").textContent = `Last activity: ${data.last_seen}`;
+        }
+
+        document.getElementById("kpiSessions").textContent = r.total_sessions ?? 0;
+        document.getElementById("kpiReps").textContent = r.total_reps ?? 0;
+        document.getElementById("kpiBalance").textContent = r.balance_holds ?? 0;
+        document.getElementById("kpiAcc").textContent = `${(r.accuracy_pct ?? 0).toFixed(0)}%`;
+
+        renderAnalytics();
+        renderAssignedTable();
+        renderRecordsTable();
+      } catch (e) {}
+    }
+
+    pollDashboard();
+    pollLive();
+    setInterval(pollLive, 150);
+    setInterval(pollDashboard, 3000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+app:
+  title: "WETRAT — Walking & Exercise Posture Coach"
+  teaching_prototype_notice: "Educational prototype only — not a certified medical device."
+
+camera:
+  device_index: 0
+  width: 640
+  height: 480
+  fps: 30
+  synthetic_mode: false
+  synthetic_data_path: "data/sample_landmarks.json"
+
+pose:
+  min_detection_confidence: 0.6
+  min_tracking_confidence: 0.6
+
+exercises:
+  squat:
+    min_knee_angle_deg: 100.0
+    standing_knee_angle_deg: 160.0
+  single_leg_stance:
+    max_spine_tilt_deg: 10.0
+    min_ankle_lift_norm: 0.04
+  plank:
+    min_body_angle_deg: 166.0
+    max_body_angle_deg: 194.0
+  walking:
+    max_spine_tilt_deg: 10.0
+    step_cadence_min_gap_s: 0.35
+
+server:
+  remote_dashboard_host: "0.0.0.0"
+  remote_dashboard_port: 5000
