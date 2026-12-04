@@ -1,9 +1,0 @@
-Date and time,Rep number,Facing direction,Peak knee flexion (deg),Max torso lean (deg),Duration (s),Status,Patient
-2026-12-04 02:02:15,1,LEFT,98.7,24.1,4.00,PASS,Talha
-2026-12-04 02:02:29,2,RIGHT,85.2,32.1,2.21,PASS,Talha
-2026-12-04 02:02:46,3,RIGHT,85.4,41.1,2.06,PASS,Talha
-2026-12-04 02:02:49,4,RIGHT,89.0,48.5,1.84,LEAN_WARN,Talha
-2026-12-04 03:16:14,1,RIGHT,84.6,39.9,3.41,PASS,Talha
-2026-12-04 03:16:21,2,RIGHT,85.9,47.4,3.86,PASS,Talha
-2026-12-04 03:16:25,3,LEFT,103.3,44.2,1.01,PASS,Talha
-2026-12-04 03:50:10,1,RIGHT,131.1,53.8,4.63,LEAN_WARN,hamzi

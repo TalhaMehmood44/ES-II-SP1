@@ -1,3 +1,4 @@
+"""Finds and opens the webcam (skipping infrared cameras), reads frames and reconnects if the camera drops out."""
 import glob
 import os
 import time

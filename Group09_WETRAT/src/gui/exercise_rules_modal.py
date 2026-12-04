@@ -1,3 +1,4 @@
+"""The rules window (press i on a training screen): how to do each exercise, what passes and what triggers an alert."""
 import tkinter as tk
 from typing import Dict, List, Tuple
 
@@ -6,6 +7,12 @@ from core.settings import setting
 # Same settings the coaches use, so the rules shown match what is checked.
 _STANCE_TILT = setting("exercises.single_leg_stance.max_spine_tilt_deg", 10.0)
 _STANCE_HOLD = setting("exercises.single_leg_stance.min_hold_sec", 1.5)
+_STANCE_IDEAL = setting("exercises.single_leg_stance.ideal_spine_tilt_deg", 5.0)
+_STANCE_LIFT = setting("exercises.single_leg_stance.min_ankle_lift", 0.11)
+_STANCE_KNEE = setting("exercises.single_leg_stance.max_standing_knee_deg", 26.0)
+_SQUAT_STAND = setting("exercises.squat.standing_max_flex_deg", 25.0)
+_WALK_IDEAL = setting("exercises.walking.ideal_spine_tilt_deg", 5.0)
+_WALK_STEPS = setting("exercises.walking.min_pass_steps", 4)
 _SQUAT_DEPTH = setting("exercises.squat.target_depth_deg", 80.0)
 _SQUAT_LEAN = setting("exercises.squat.max_torso_lean_deg", 48.0)
 _PLANK_MIN = setting("exercises.plank.min_body_angle_deg", 166.0)
@@ -22,13 +29,13 @@ EXERCISE_GUIDES: Dict[str, dict] = {
         ),
         "pass_rules": [
             ("1. SIDE-PROFILE FULL VIEW:", "Stand sideways 2-3 m back so head, shoulders, hips, knees, and ankles are visible."),
-            ("2. CLEAN FOOT LIFT:", "Lift one ankle off the floor (>= 11% torso height) while keeping the standing leg straight."),
-            ("3. UPRIGHT SAGITTAL SPINE:", f"Keep spine vertical within <= 5.0 deg ideal (<= {_STANCE_TILT:.1f} deg max forward/back lean)."),
+            ("2. CLEAN FOOT LIFT:", f"Lift one ankle off the floor (>= {_STANCE_LIFT * 100:.0f}% torso height) while keeping the standing leg straight."),
+            ("3. UPRIGHT SAGITTAL SPINE:", f"Keep spine vertical within <= {_STANCE_IDEAL:.1f} deg ideal (<= {_STANCE_TILT:.1f} deg max forward/back lean)."),
             ("4. MINIMUM HOLD DURATION:", f"Hold valid balance for >= {_STANCE_HOLD:.1f}s before placing the foot down to log a trial."),
         ],
         "fail_rules": [
             ("FORWARD / BACKWARD LEAN:", f"Torso leans > {_STANCE_TILT:.1f} deg forward or backward (pauses valid hold timer)."),
-            ("STANDING KNEE COLLAPSE:", "Standing knee bends > 26.0 deg instead of staying tall and stable."),
+            ("STANDING KNEE COLLAPSE:", f"Standing knee bends > {_STANCE_KNEE:.1f} deg instead of staying tall and stable."),
             ("EARLY FOOT TOUCHDOWN:", f"Lifted foot touches the floor before {_STANCE_HOLD:.1f}s (trial is not saved)."),
         ],
         "tips": [
@@ -49,10 +56,10 @@ EXERCISE_GUIDES: Dict[str, dict] = {
             f"Hinge hips back and bend both knees smoothly to >= {_SQUAT_DEPTH:.0f} deg flexion, pause briefly, and stand up tall."
         ),
         "pass_rules": [
-            ("1. UPRIGHT START POSE:", "Begin standing tall with knee flexion <= 25.0 deg."),
+            ("1. UPRIGHT START POSE:", f"Begin standing tall with knee flexion <= {_SQUAT_STAND:.1f} deg."),
             ("2. TARGET SQUAT DEPTH:", f"Descend smoothly until knee flexion reaches >= {_SQUAT_DEPTH:.1f} deg (parallel depth)."),
             ("3. CONTROLLED TORSO LEAN:", f"Keep chest lifted so forward torso inclination stays <= {_SQUAT_LEAN:.1f} deg."),
-            ("4. FULL STANDING LOCKOUT:", "Return smoothly to standing (<= 25.0 deg knee flexion) to count 1 valid rep."),
+            ("4. FULL STANDING LOCKOUT:", f"Return smoothly to standing (<= {_SQUAT_STAND:.1f} deg knee flexion) to count 1 valid rep."),
         ],
         "fail_rules": [
             ("SHALLOW DEPTH:", f"Standing back up before reaching {_SQUAT_DEPTH:.1f} deg knee flexion (rep not counted)."),
@@ -100,17 +107,17 @@ EXERCISE_GUIDES: Dict[str, dict] = {
         "title": "Guided Walking Posture (Side-View Face & Spine + Steps)",
         "description": (
             "Stand sideways (LEFT or RIGHT profile) 2 to 3 meters from the camera and walk naturally. "
-            "Keep your spine inside the +/-5.0 deg vertical green cone and your head level with the face ghost."
+            f"Keep your spine inside the +/-{_WALK_IDEAL:.1f} deg vertical green cone and your head level with the face ghost."
         ),
         "pass_rules": [
-            ("1. IDEAL SPINE (<= 5.0 deg):", "Maintain vertical spine alignment within +/-5.0 deg for IDEAL_UPRIGHT status."),
+            (f"1. IDEAL SPINE (<= {_WALK_IDEAL:.1f} deg):", f"Maintain vertical spine alignment within +/-{_WALK_IDEAL:.1f} deg for IDEAL_UPRIGHT status."),
             ("2. LEVEL FACE & GAZE:", "Keep ears over shoulders and eyes looking straight ahead."),
-            ("3. RHYTHMIC STEPPING:", "Walk naturally (in-place or across frame) to count steps (>= 4 steps/pass)."),
+            ("3. RHYTHMIC STEPPING:", f"Walk naturally (in-place or across frame) to count steps (>= {_WALK_STEPS} steps/pass)."),
             ("4. AUTO-SAVE ON PAUSE:", "Stand still for 4.0s (or click Save & Reset Session) to log pass to CSV."),
         ],
         "fail_rules": [
             (f"SPINE ALERT (> {_WALK_TILT:.1f} deg):", f"Slouching forward or leaning backward past {_WALK_TILT:.1f} deg triggers red alert."),
-            (f"MILD LEAN (5.1 - {_WALK_TILT:.1f} deg):", "Triggers amber warning to stand taller inside the +/-5 deg zone."),
+            (f"MILD LEAN ({_WALK_IDEAL:.1f} - {_WALK_TILT:.1f} deg):", "Triggers amber warning to stand taller inside the +/-5 deg zone."),
             ("LOOKING DOWN AT FEET:", "Chin drops downward, triggering a face-alignment cue."),
         ],
         "tips": [

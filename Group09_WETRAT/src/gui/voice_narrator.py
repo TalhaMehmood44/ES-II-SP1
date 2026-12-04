@@ -1,3 +1,4 @@
+"""Speaks coaching tips aloud offline (pyttsx3 / espeak-ng) on a background thread so the video never stalls."""
 import os
 import queue
 import threading

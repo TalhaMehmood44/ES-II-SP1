@@ -1,3 +1,4 @@
+"""Draws the animated example figure for each exercise (the "how to do it" tab on the training screens)."""
 import math
 import time
 import tkinter as tk

@@ -1,3 +1,4 @@
+"""Draws the walking "ghost": an upright spine cone and head guide over the camera image."""
 import math
 from dataclasses import dataclass
 from typing import Optional, Tuple
@@ -5,10 +6,11 @@ import cv2
 import numpy as np
 import single_leg_stance_coach as base
 import walking_coach as wk
+from core.settings import setting
 
 GHOST_DARK_BLUE = (175, 35, 10)
 GHOST_SPOT_OUTLINE = (245, 248, 255)
-GHOST_OVERLAY_ALPHA = 0.68
+GHOST_OVERLAY_ALPHA = setting("display.ghost_opacity", 0.68)  # 0 = invisible guide figure, 1 = solid
 
 
 @dataclass
@@ -63,9 +65,9 @@ class WalkingGhostCoach:
         sign = 1.0 if session.facing_dir == "RIGHT" else -1.0
         overlay = canvas.copy()
 
-        # 1. ±5° ideal vertical spine cone
+        # 1. Ideal vertical spine cone (± exercises.walking.ideal_spine_tilt_deg)
         cone_h = torso_px * 1.45
-        dx_5deg = math.tan(math.radians(5.0)) * cone_h
+        dx_5deg = math.tan(math.radians(wk.BACK_IDEAL_MAX_DEG)) * cone_h
         hip_pt = (int(round(hip_x)), int(round(hip_y)))
         cv2.line(overlay, hip_pt, (int(round(hip_x)), int(round(hip_y - cone_h))), (50, 230, 90), 2, cv2.LINE_AA)
         cv2.line(overlay, hip_pt, (int(round(hip_x - dx_5deg)), int(round(hip_y - cone_h))), (140, 240, 170), 1, cv2.LINE_AA)

@@ -1,3 +1,4 @@
+"""Walking training screen: camera view, skeleton, spine guide, step counter, cadence and tips."""
 import time
 import tkinter as tk
 import cv2

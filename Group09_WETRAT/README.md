@@ -6,7 +6,7 @@ A camera-based rehab coach that watches a patient do four exercises and tells th
 
 ## What it does
 
-A webcam films the patient from the side. MediaPipe Pose finds 33 body landmarks in every frame, and simple angle rules check four exercises: **bodyweight squat**, **single-leg stance**, **plank hold** and **walking posture**. The patient sees the skeleton, a "ghost" guide figure, a rep or hold counter and spoken tips. Each set is saved to a CSV file. A doctor can log in separately, assign exercises, review a patient's history, export a PDF/CSV report, and share a live remote dashboard (Flask) to a phone. The phone can be on the same network, or anywhere through a Cloudflare tunnel if `cloudflared` is installed. Access is protected by an API key in the link.
+A webcam films the patient from the side. MediaPipe Pose finds 33 body landmarks in every frame, and simple angle rules check four exercises: **bodyweight squat**, **single-leg stance**, **plank hold** and **walking posture**. The patient sees the skeleton, a "ghost" guide figure, a rep or hold counter and spoken tips. Each set is saved to a CSV file. A doctor can log in separately, assign exercises, review a patient's history and export a PDF/CSV report. From the patient dashboard, the patient can share a live remote dashboard (Flask) to a phone, for example so a physiotherapist or family member can watch. It shows the skeleton and the numbers, never the video. The phone can be on the same network, or anywhere through a Cloudflare tunnel if `cloudflared` is installed. Access is protected by an API key in the link.
 
 ## Hardware needed
 
@@ -21,11 +21,26 @@ A webcam films the patient from the side. MediaPipe Pose finds 33 body landmarks
 Tested with Ubuntu 22.04 (x86_64), Python 3.10.12. <!-- TODO: if you ran it on a Jetson, add the JetPack version and check that `pip install -r requirements.txt` works there (mediapipe wheels for ARM can differ) -->
 
 ```bash
-# System packages: Tkinter for the GUI, espeak-ng for spoken tips
-sudo apt install python3-tk python3-pip espeak-ng
+# System packages: Tkinter for the GUI, espeak-ng for spoken tips, venv for a clean environment
+sudo apt install python3-tk python3-pip python3-venv espeak-ng
 
-# Python packages
+# Recommended: a virtual environment, so the pinned versions do not clash with system packages
+python3 -m venv .venv
+source .venv/bin/activate          # run this again in every new terminal
+
+# Python packages (about 300 MB to download)
 python3 -m pip install -r requirements.txt
+```
+
+> **Slow or unreliable internet?** If pip stops with `ReadTimeoutError`, run it again with a longer timeout: `python3 -m pip install --default-timeout=100 -r requirements.txt`. Packages that finished downloading are reused.
+
+Optional, only for the phone link that works outside your network: install `cloudflared`.
+
+```bash
+# x86_64 PC
+wget -O /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+# NVIDIA Jetson (ARM64): use cloudflared-linux-arm64.deb in the line above instead
+sudo dpkg -i /tmp/cloudflared.deb
 ```
 
 ## How to run
@@ -47,6 +62,16 @@ python3 src/app_gui.py
 You can start the app from any folder. It always reads and writes its files inside `src/`.
 
 On first launch there are no accounts. Choose **Doctor** or **Patient** and register a new account, then sign in.
+
+**To open the remote dashboard on a phone** (its server starts when the patient dashboard opens):
+
+1. Sign in as the patient. On the patient dashboard, find the panel **LIVE REMOTE VIEWER LINKS (SKELETON-ONLY PRIVACY)**.
+2. **Same network:** under *1. SAME NETWORK*, click **Copy** and open that link on a phone connected to the same Wi-Fi or hotspot. It looks like `http://192.168.x.x:5000/?key=…`.
+3. **Any network:** under *2. DIFFERENT NETWORK*, click **► Start Tunnel**. After a few seconds an `https://….trycloudflare.com` link appears; copy it to the phone. This needs `cloudflared` (see *Software / setup*).
+4. Open an exercise on the computer. The phone page draws the live stick-figure skeleton (body points only, no face, no video) and shows the saved sessions, totals and assigned exercises.
+5. Click **New Key** to make a new link; old links then stop working.
+
+If the phone cannot connect on the same network, check that the firewall allows port 5000 (`sudo ufw allow 5000/tcp`) and that `server.remote_dashboard_host` in `config.yaml` is `0.0.0.0`.
 
 ## How to run the demo
 
@@ -82,15 +107,25 @@ The app reads `src/config.yaml`. If that file is missing it reads `src/config.ex
 | `camera.width`, `camera.height` | 640, 480 | Webcam resolution requested. The webcam itself is found automatically. |
 | `camera.synthetic_mode` | false | `true` = always use the synthetic camera (same as `--synthetic`). |
 | `pose.min_detection_confidence`, `pose.min_tracking_confidence` | 0.5, 0.5 | How sure MediaPipe must be before it reports, and keeps tracking, a person. |
+| `exercises.squat.standing_max_flex_deg`, `descent_start_deg` | 25.0, 32.0 | Knee flexion that counts as standing (start and end of a rep), and that starts a rep. |
 | `exercises.squat.target_depth_deg` | 80.0 | Knee flexion a squat must reach to count. |
 | `exercises.squat.max_torso_lean_deg` | 48.0 | More forward lean than this gives a form alert. |
 | `exercises.squat.min_rep_sec` | 0.8 | Faster reps are not counted. |
+| `exercises.squat.arms_forward_min_deg`, `start_hold_sec` | 55.0, 0.35 | Start gesture: arms raised this far forward, held this long. |
+| `exercises.single_leg_stance.ideal_spine_tilt_deg` | 5.0 | Average lean at or below this = IDEAL_BALANCE. |
 | `exercises.single_leg_stance.max_spine_tilt_deg` | 10.0 | More lean than this pauses the hold timer. |
+| `exercises.single_leg_stance.min_ankle_lift`, `min_lifted_knee_deg` | 0.11, 32.0 | How high the lifted ankle must rise (fraction of torso length), or how far the knee must bend if the foot is tucked back. |
+| `exercises.single_leg_stance.max_standing_knee_deg` | 26.0 | Standing knee bent more than this gives an alert. |
 | `exercises.single_leg_stance.min_hold_sec` | 1.5 | Shorter holds are not saved. |
 | `exercises.plank.min_body_angle_deg`, `max_body_angle_deg` | 166.0, 194.0 | Below = hips sagging, above = hips piked. |
 | `exercises.plank.min_set_sec` | 2.0 | Shorter holds are not saved. |
+| `exercises.plank.ideal_tolerance_deg`, `neck_tolerance_deg` | 8.0, 24.0 | Set average within 180° ± this = IDEAL_STRAIGHT; neck within 180° ± this = neutral. |
+| `exercises.walking.ideal_spine_tilt_deg` | 5.0 | Lean at or below this is ideal (green). |
 | `exercises.walking.max_spine_tilt_deg` | 10.0 | More lean than this gives a posture alert. |
+| `exercises.walking.max_neck_forward_deg` | 26.0 | Head pushed further forward than this gives a "head up" tip. |
 | `exercises.walking.min_step_gap_sec` | 0.32 | Steps closer together than this count as one (camera jitter). |
+| `exercises.walking.min_pass_steps`, `min_pass_sec`, `pause_save_sec` | 4, 3.0, 4.0 | A walking pass is saved with at least 4 steps or 3 s of walking; standing still 4 s ends and saves it. |
+| `display.ghost_opacity` | 0.68 | Guide ("ghost") figure: 0 = invisible, 1 = solid. |
 | `server.remote_dashboard_host` | 0.0.0.0 | `0.0.0.0` = phone on the same network can connect; `127.0.0.1` = this computer only. |
 | `server.remote_dashboard_port` | 5000 | Port of the remote patient dashboard. |
 
@@ -125,7 +160,7 @@ Group09_WETRAT/
 │   ├── templates/       ← HTML page for the remote patient dashboard
 │   ├── config.yaml / config.example.yaml
 ├── tests/               ← hardware-free tests + test_output.txt
-├── data/                ← small sample data (not used by the code yet)
+├── data/                ← example saved results (from the synthetic demo); see data/README.md
 ├── demo/                ← screenshots + demo video
 └── presentation/        ← slides.pdf + editable source
 ```

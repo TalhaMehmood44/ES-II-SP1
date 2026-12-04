@@ -1,7 +1,0 @@
-{
-  "description": "Synthetic 33-point normalized squat & balance motion trajectory for hardware-free testing",
-  "fps": 30,
-  "cycle_frames": 90,
-  "squat_min_knee_deg": 88.0,
-  "standing_knee_deg": 174.0
-}

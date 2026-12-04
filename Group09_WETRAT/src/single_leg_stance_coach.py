@@ -54,11 +54,11 @@ STANCE_CSV_PATH = "single_leg_stance_trials.csv"
 MIN_VISIBILITY = 0.50
 MIN_STANDING_SPAN = 0.34
 
-SPINE_IDEAL_DEG = 5.0          # <= 5° from vertical = ideal upright
+SPINE_IDEAL_DEG = setting("exercises.single_leg_stance.ideal_spine_tilt_deg", 5.0)  # <= 5° from vertical = ideal upright
 SPINE_MAX_DEG = setting("exercises.single_leg_stance.max_spine_tilt_deg", 10.0)  # > 10° forward/backward lean = posture alert
-ANKLE_LIFT_MIN_NORM = 0.11     # Minimum vertical ankle separation / torso length
-KNEE_LIFT_MIN_DEG = 32.0       # Minimum lifted knee flexion if foot tucked back
-SUPPORT_KNEE_MAX_DEG = 26.0    # Standing leg must remain extended/stable
+ANKLE_LIFT_MIN_NORM = setting("exercises.single_leg_stance.min_ankle_lift", 0.11)  # Minimum vertical ankle separation / torso length
+KNEE_LIFT_MIN_DEG = setting("exercises.single_leg_stance.min_lifted_knee_deg", 32.0)  # Minimum lifted knee flexion if foot tucked back
+SUPPORT_KNEE_MAX_DEG = setting("exercises.single_leg_stance.max_standing_knee_deg", 26.0)  # Standing leg must remain extended/stable
 POSE_MIN_DETECTION = setting("pose.min_detection_confidence", 0.5)
 POSE_MIN_TRACKING = setting("pose.min_tracking_confidence", 0.5)
 MIN_VALID_TRIAL_SEC = setting("exercises.single_leg_stance.min_hold_sec", 1.5)  # Minimum valid airborne hold to log a trial
@@ -262,6 +262,8 @@ def is_valid_standing_person(pf: Optional[PoseFrame]) -> bool:
     ank_y = 0.5 * float(pf.xy[L_ANK, 1] + pf.xy[R_ANK, 1])
     dy = ank_y - sh_y
     dx = abs(ank_x - sh_x)
+    # Body shape check (not a coaching threshold): the person must be tall enough in the frame
+    # and more vertical than horizontal, i.e. standing.
     return dy >= MIN_STANDING_SPAN and dy > 1.25 * dx
 
 

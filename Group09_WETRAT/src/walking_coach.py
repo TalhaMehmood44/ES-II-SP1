@@ -36,16 +36,17 @@ WALK_SKELETON = [
 MIN_WALK_VISIBILITY = 0.55
 MIN_STANDING_HEIGHT = 0.34
 
-BACK_IDEAL_MAX_DEG = 5.0
+BACK_IDEAL_MAX_DEG = setting("exercises.walking.ideal_spine_tilt_deg", 5.0)
 BACK_WARN_MAX_DEG = setting("exercises.walking.max_spine_tilt_deg", 10.0)
 
-NECK_FORWARD_MAX_DEG = 26.0
+NECK_FORWARD_MAX_DEG = setting("exercises.walking.max_neck_forward_deg", 26.0)
 GAZE_DOWN_RATIO_MAX = 0.42
 
 STEP_MOTION_MIN_NORM = 0.12
 MIN_STEP_INTERVAL_SEC = setting("exercises.walking.min_step_gap_sec", 0.32)
-MIN_PASS_STEPS = 4
-PAUSE_SAVE_TIMEOUT_SEC = 4.0
+MIN_PASS_STEPS = setting("exercises.walking.min_pass_steps", 4)
+MIN_PASS_SEC = setting("exercises.walking.min_pass_sec", 3.0)  # a pass is saved with MIN_PASS_STEPS steps or this long
+PAUSE_SAVE_TIMEOUT_SEC = setting("exercises.walking.pause_save_sec", 4.0)  # standing still this long ends and saves a pass
 
 
 def is_valid_walking_person(pf: Optional[base.PoseFrame]) -> bool:
@@ -60,6 +61,8 @@ def is_valid_walking_person(pf: Optional[base.PoseFrame]) -> bool:
     ank_y = 0.5 * float(pf.xy[base.L_ANK, 1] + pf.xy[base.R_ANK, 1])
     dy = ank_y - sh_y
     dx = abs(ank_x - sh_x)
+    # Body shape check (not a coaching threshold): the person must be tall enough in the frame
+    # and more vertical than horizontal, i.e. standing.
     return dy >= MIN_STANDING_HEIGHT and dy > 1.25 * dx
 
 
@@ -283,6 +286,7 @@ class WalkingSession:
             self._last_step_t = now
             self._step_times.append(now)
 
+        # Cadence is measured over the last 8 s of steps, so it follows changes in pace.
         while self._step_times and (now - self._step_times[0]) > 8.0:
             self._step_times.popleft()
 
@@ -295,7 +299,7 @@ class WalkingSession:
             m.cadence_spm = 0.0
 
     def _finalize_pass(self) -> None:
-        if self.step_count >= MIN_PASS_STEPS or self.walk_duration_sec >= 3.0:
+        if self.step_count >= MIN_PASS_STEPS or self.walk_duration_sec >= MIN_PASS_SEC:
             self.pass_count += 1
             avg_back = float(np.mean(self._back_samples)) if self._back_samples else 0.0
             cad = (self.step_count / max(1.0, self.walk_duration_sec)) * 60.0 if self.step_count > 0 else 0.0

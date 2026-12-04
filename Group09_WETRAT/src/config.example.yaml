@@ -13,19 +13,37 @@ pose:                        # MediaPipe Pose: how sure it must be before it rep
 
 exercises:
   squat:
+    standing_max_flex_deg: 25.0  # knee flexion at or below this = standing (start and end of a rep)
+    descent_start_deg: 32.0      # knee flexion above this = a rep has started
     target_depth_deg: 80.0       # knee flexion needed for a rep to count
     max_torso_lean_deg: 48.0     # more forward lean than this = form alert
     min_rep_sec: 0.8             # faster reps are not counted
+    arms_forward_min_deg: 55.0   # start gesture: arms raised at least this far from hanging down
+    start_hold_sec: 0.35         # ...and held this long
   single_leg_stance:
+    ideal_spine_tilt_deg: 5.0    # average lean at or below this = IDEAL_BALANCE
     max_spine_tilt_deg: 10.0     # more lean than this pauses the hold
+    min_ankle_lift: 0.11         # lifted ankle must rise this fraction of torso length...
+    min_lifted_knee_deg: 32.0    # ...or rise a little with the knee bent at least this much (foot tucked back)
+    max_standing_knee_deg: 26.0  # standing knee bent more than this = alert
     min_hold_sec: 1.5            # shorter holds are not saved as a trial
   plank:
     min_body_angle_deg: 166.0    # below = hips sagging
     max_body_angle_deg: 194.0    # above = hips piked
     min_set_sec: 2.0             # shorter holds are not saved as a set
+    ideal_tolerance_deg: 8.0     # set average within 180 +/- this = IDEAL_STRAIGHT
+    neck_tolerance_deg: 24.0     # ear-shoulder-hip within 180 +/- this = neutral neck
   walking:
+    ideal_spine_tilt_deg: 5.0    # lean at or below this = ideal (green); up to max_spine_tilt_deg = mild
     max_spine_tilt_deg: 10.0     # more lean than this = posture alert
+    max_neck_forward_deg: 26.0   # head pushed forward more than this = "head up" tip
     min_step_gap_sec: 0.32       # two steps closer together than this count as one (camera jitter)
+    min_pass_steps: 4            # a walking pass is saved with at least this many steps...
+    min_pass_sec: 3.0            # ...or after walking this long
+    pause_save_sec: 4.0          # standing still this long ends the pass and saves it
+
+display:
+  ghost_opacity: 0.68            # guide ("ghost") figure: 0 = invisible, 1 = solid
 
 server:                          # remote patient dashboard
   remote_dashboard_host: "0.0.0.0"   # 0.0.0.0 = reachable from other devices on the network; 127.0.0.1 = this PC only

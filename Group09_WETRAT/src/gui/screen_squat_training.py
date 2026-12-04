@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+"""Squat training screen: camera view, skeleton, ghost guide, rep counter and tips."""
 import time
 import tkinter as tk
 import cv2

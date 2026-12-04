@@ -1,13 +1,15 @@
+"""Draws the plank "ghost": a straight 180-degree guide line from shoulders to feet over the camera image."""
 import math
 from typing import Optional, Tuple
 import cv2
 import numpy as np
 import single_leg_stance_coach as base
 import plank_coach as pk
+from core.settings import setting
 
 GHOST_DARK_BLUE = (175, 35, 10)
 GHOST_SPOT_OUTLINE = (245, 248, 255)
-GHOST_OVERLAY_ALPHA = 0.68
+GHOST_OVERLAY_ALPHA = setting("display.ghost_opacity", 0.68)  # 0 = invisible guide figure, 1 = solid
 
 
 class PlankGhostCoach:

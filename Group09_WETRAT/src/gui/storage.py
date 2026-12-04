@@ -1,3 +1,4 @@
+"""Patient accounts: registration and sign-in, with passwords stored only as SHA-256 hashes in patients_db.json."""
 import hashlib
 import json
 import os

@@ -1,3 +1,4 @@
+"""Patient sign-in and registration screen."""
 import tkinter as tk
 from tkinter import messagebox, ttk
 from gui.storage import authenticate_patient, register_patient

@@ -34,6 +34,8 @@ PLANK_SKELETON = [
 PLANK_IDEAL_MIN_DEG = setting("exercises.plank.min_body_angle_deg", 166.0)  # Below 166° = hip sag (lower back drop)
 PLANK_IDEAL_MAX_DEG = setting("exercises.plank.max_body_angle_deg", 194.0)  # Above 194° = hip pike (hips too high)
 MIN_PLANK_SET_SEC = setting("exercises.plank.min_set_sec", 2.0)
+PLANK_IDEAL_TOLERANCE_DEG = setting("exercises.plank.ideal_tolerance_deg", 8.0)  # set average within 180 +/- this = IDEAL_STRAIGHT
+NECK_TOLERANCE_DEG = setting("exercises.plank.neck_tolerance_deg", 24.0)         # ear-shoulder-hip within 180 +/- this = neutral neck
 
 
 def is_valid_horizontal_plank(pf: Optional[base.PoseFrame]) -> bool:
@@ -48,6 +50,8 @@ def is_valid_horizontal_plank(pf: Optional[base.PoseFrame]) -> bool:
     kn_y = 0.5 * float(pf.xy[base.L_KNEE, 1] + pf.xy[base.R_KNEE, 1])
     dx = abs(sh_x - kn_x)
     dy = abs(sh_y - kn_y)
+    # Body shape check (not a coaching threshold): shoulders to feet must span at least 24% of
+    # the frame width and lie more horizontal than vertical, i.e. a person lying in a plank.
     return dx >= 0.24 and dx > 1.15 * dy
 
 
@@ -149,7 +153,7 @@ class PlankSession:
         if self.correct_duration_sec >= MIN_PLANK_SET_SEC:
             self.set_count += 1
             avg_ang = float(np.mean(self._angle_samples)) if self._angle_samples else 180.0
-            status = "IDEAL_STRAIGHT" if abs(180.0 - avg_ang) <= 8.0 else "COMPLETED_VALID"
+            status = "IDEAL_STRAIGHT" if abs(180.0 - avg_ang) <= PLANK_IDEAL_TOLERANCE_DEG else "COMPLETED_VALID"
             rec = PlankSetRecord(
                 set_number=self.set_count,
                 timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -212,7 +216,7 @@ class PlankSession:
         if pf.vis[base.L_EAR] >= 0.40 or pf.vis[base.R_EAR] >= 0.40:
             p_ear = pt(base.L_EAR) if pf.vis[base.L_EAR] >= pf.vis[base.R_EAR] else pt(base.R_EAR)
             neck_ang = base.angle_3pts(p_ear, p_sh, p_hip)
-            m.neck_aligned = abs(180.0 - neck_ang) <= 24.0
+            m.neck_aligned = abs(180.0 - neck_ang) <= NECK_TOLERANCE_DEG
 
         return m
 

@@ -1,3 +1,4 @@
+"""Plank training screen: camera view, skeleton, ghost guide, hold timer and tips."""
 import time
 import tkinter as tk
 import cv2

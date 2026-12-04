@@ -36,12 +36,12 @@ SQUAT_SKELETON = [
     (24, 26), (26, 28), (28, 30), (30, 32), (28, 32),
 ]
 
-SQUAT_STAND_MAX_FLEX_DEG = 25.0   # <= 25.0° knee flexion = upright start/lockout
-SQUAT_DESCEND_START_DEG = 32.0    # > 32.0° knee flexion = active squat descent
+SQUAT_STAND_MAX_FLEX_DEG = setting("exercises.squat.standing_max_flex_deg", 25.0)  # <= 25.0° knee flexion = upright start/lockout
+SQUAT_DESCEND_START_DEG = setting("exercises.squat.descent_start_deg", 32.0)  # > 32.0° knee flexion = active squat descent
 SQUAT_TARGET_DEPTH_DEG = setting("exercises.squat.target_depth_deg", 80.0)  # >= 80.0° knee flexion = parallel target depth
 SQUAT_MAX_TORSO_LEAN_DEG = setting("exercises.squat.max_torso_lean_deg", 48.0)  # > 48.0° forward torso inclination = form alert
-ARM_RAISE_MIN_DEG = 55.0          # >= 55.0° from vertical downward = arms raised forward
-HANDS_HOLD_START_SEC = 0.35       # Hold hands forward for 0.35s to unlock exercise
+ARM_RAISE_MIN_DEG = setting("exercises.squat.arms_forward_min_deg", 55.0)  # >= 55.0° from vertical downward = arms raised forward
+HANDS_HOLD_START_SEC = setting("exercises.squat.start_hold_sec", 0.35)  # Hold hands forward for 0.35s to unlock exercise
 MIN_SQUAT_REP_SEC = setting("exercises.squat.min_rep_sec", 0.8)  # Minimum valid rep duration
 
 
@@ -54,6 +54,8 @@ def is_valid_standing_squat_person(pf: Optional[base.PoseFrame]) -> bool:
     sh_y = 0.5 * float(pf.xy[base.L_SH, 1] + pf.xy[base.R_SH, 1])
     ank_y = 0.5 * float(pf.xy[base.L_ANK, 1] + pf.xy[base.R_ANK, 1])
     span = ank_y - sh_y
+    # Body shape check (not a coaching threshold): shoulders to ankles must fill at least
+    # 24% of the frame height, so a far-away or partial person is ignored.
     return span >= 0.24
 
 
@@ -272,7 +274,7 @@ class SquatSession:
                 self.banner_level = "warn"
                 self.tip_text = (
                     f"Body detected & Ghost Mode active!\n"
-                    f"Raise both hands straight forward to shoulder height (current: {arm_deg:.0f} / 55 deg) "
+                    f"Raise both hands straight forward to shoulder height (current: {arm_deg:.0f} / {ARM_RAISE_MIN_DEG:.0f} deg) "
                     f"to start the squat exercise."
                 )
                 self._speak("Body detected. Raise your hands forward to start")
