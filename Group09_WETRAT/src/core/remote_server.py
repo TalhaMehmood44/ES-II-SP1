@@ -26,18 +26,26 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 from flask import Flask, jsonify, render_template, request
 
 from core.live_telemetry_bridge import TELEMETRY_BRIDGE
+from core.settings import setting
 from gui.doctor_storage import (
     PROJECT_ROOT,
     TRIAL_CSV_SOURCES,
-    _safe_float,
+    format_angle,
     get_doctor_recommendations,
     get_patient_assigned_exercises,
     project_path,
+    read_trial_row,
 )
 
 REMOTE_CONFIG_PATH = project_path("remote_share_config.json")
 TEMPLATES_DIR = os.path.join(PROJECT_ROOT, "templates")
-DEFAULT_PORT = 5000
+DEFAULT_PORT = setting("server.remote_dashboard_port", 5000)
+DEFAULT_HOST = setting("server.remote_dashboard_host", "0.0.0.0")
+SQUAT_DEPTH_DEG = setting("exercises.squat.target_depth_deg", 80.0)
+PLANK_MIN_DEG = setting("exercises.plank.min_body_angle_deg", 166.0)
+PLANK_MAX_DEG = setting("exercises.plank.max_body_angle_deg", 194.0)
+STANCE_MAX_TILT_DEG = setting("exercises.single_leg_stance.max_spine_tilt_deg", 10.0)
+WALK_MAX_TILT_DEG = setting("exercises.walking.max_spine_tilt_deg", 10.0)
 
 _CACHED_LAN_IP: str = ""
 _CACHED_LAN_IP_TS: float = 0.0
@@ -131,59 +139,31 @@ def _load_patient_records_for_web(username: str) -> Dict[str, Any]:
                     raw_dt = str(
                         row.get("Date and time") or row.get("Timestamp") or row.get("Date") or "--"
                     ).strip()
-                    side_mode = str(row.get("Facing direction") or row.get("Foot / Side") or "RIGHT").strip()
+                    side_mode = str(row.get("Facing direction") or row.get("Walking direction") or row.get("Foot / Side") or "RIGHT").strip()
 
+                    vals = read_trial_row(ex_name, row)
+                    ang = vals["angle"]
+                    norm_angle = round(ang or 0.0, 1)
+                    angle_deg = format_angle(ang)
                     if ex_name == "Single-Leg Stance":
-                        valid_dur = _safe_float(
-                            row.get("Correct-posture duration (s)")
-                            or row.get("Hold duration (s)")
-                            or row.get("Duration (s)"),
-                            0.0,
-                        )
-                        tot_dur = _safe_float(row.get("Total airborne duration (s)"), valid_dur)
-                        disp_dur = valid_dur if valid_dur > 0.0 else tot_dur
-                        ang = _safe_float(row.get("Max spine tilt (deg)"), 4.0)
-                        result_txt = f"{disp_dur:.1f}s hold"
-                        angle_txt = f"{ang:.1f}° tilt"
-                        norm_angle = round(ang, 1)
-                        assessment_default = "Good Balance" if ang <= 10.0 else "Elevated Sway"
+                        result_txt = f"{vals['hold_s']:.1f}s hold"
+                        angle_txt = f"{angle_deg} tilt"
+                        assessment_default = "Good Balance" if norm_angle <= STANCE_MAX_TILT_DEG else "Elevated Sway"
                     elif ex_name == "Bodyweight Squat":
-                        rep_n = int(_safe_float(row.get("Rep number"), 1.0))
-                        ang = _safe_float(row.get("Peak knee flexion (deg)"), 85.0)
                         total_reps_accum += 1
-                        result_txt = f"Rep #{rep_n}"
-                        angle_txt = f"{ang:.1f}° knee"
-                        norm_angle = round(ang, 1)
-                        assessment_default = "Optimal Depth" if ang >= 80.0 else "Shallow Squat"
+                        result_txt = f"Rep #{vals['rep']}"
+                        angle_txt = f"{angle_deg} knee"
+                        assessment_default = "Optimal Depth" if norm_angle >= SQUAT_DEPTH_DEG else "Shallow Squat"
                     elif ex_name == "Plank Hold":
-                        valid_dur = _safe_float(
-                            row.get("Correct-posture duration (s)")
-                            or row.get("Hold duration (s)")
-                            or row.get("Duration (s)"),
-                            0.0,
-                        )
-                        tot_dur = _safe_float(row.get("Total hold duration (s)"), valid_dur)
-                        disp_dur = valid_dur if valid_dur > 0.0 else tot_dur
-                        ang = _safe_float(row.get("Mean body angle (deg)"), 178.0)
-                        result_txt = f"{disp_dur:.1f}s hold"
-                        angle_txt = f"{ang:.1f}° line"
-                        norm_angle = round(ang, 1)
-                        assessment_default = "Aligned Core" if 166.0 <= ang <= 194.0 else "Hip Sag / Pike"
+                        result_txt = f"{vals['hold_s']:.1f}s hold"
+                        angle_txt = f"{angle_deg} line"
+                        assessment_default = "Aligned Core" if PLANK_MIN_DEG <= norm_angle <= PLANK_MAX_DEG else "Hip Sag / Pike"
                     else:
-                        steps = int(_safe_float(row.get("Steps") or row.get("Step count"), 0.0))
-                        ang = _safe_float(row.get("Mean spine tilt (deg)"), 3.5)
-                        total_reps_accum += max(1, steps)
-                        result_txt = f"{steps} steps"
-                        angle_txt = f"{ang:.1f}° tilt"
-                        norm_angle = round(ang, 1)
-                        assessment_default = "Steady Gait" if ang <= 10.0 else "Forward Lean"
-
-                    status_raw = str(row.get("Status") or "PASS").strip()
-                    passed = (
-                        "PASS" in status_raw.upper()
-                        or "VALID" in status_raw.upper()
-                        or "GOOD" in status_raw.upper()
-                    )
+                        total_reps_accum += max(1, vals["steps"])
+                        result_txt = f"{vals['steps']} steps"
+                        angle_txt = f"{angle_deg} tilt"
+                        assessment_default = "Steady Gait" if norm_angle <= WALK_MAX_TILT_DEG else "Forward Lean"
+                    passed = vals["passed"]
                     trials.append(
                         {
                             "raw_dt": raw_dt,
@@ -303,7 +283,7 @@ class RemoteShareManager:
         def _run():
             try:
                 httpd = make_server(
-                    "0.0.0.0",
+                    DEFAULT_HOST,
                     self.port,
                     self.app,
                     server_class=_ReusableWSGIServer,
@@ -311,7 +291,7 @@ class RemoteShareManager:
                 )
                 with self._lock:
                     self._httpd = httpd
-                print(f"[WETRAT Remote] Dashboard server listening on http://0.0.0.0:{self.port}")
+                print(f"[WETRAT Remote] Dashboard server listening on http://{DEFAULT_HOST}:{self.port}")
                 httpd.serve_forever(poll_interval=0.25)
             except Exception as exc:
                 print(f"[WETRAT Remote] Server notice: {exc}")

@@ -23,6 +23,7 @@ import cv2
 import numpy as np
 
 import single_leg_stance_coach as base
+from core.settings import setting
 from core.squat_ghost_engine import SquatGhostCoach
 
 SQUAT_CSV_PATH = "squat_trials.csv"
@@ -37,11 +38,11 @@ SQUAT_SKELETON = [
 
 SQUAT_STAND_MAX_FLEX_DEG = 25.0   # <= 25.0° knee flexion = upright start/lockout
 SQUAT_DESCEND_START_DEG = 32.0    # > 32.0° knee flexion = active squat descent
-SQUAT_TARGET_DEPTH_DEG = 80.0     # >= 80.0° knee flexion = parallel target depth
-SQUAT_MAX_TORSO_LEAN_DEG = 48.0   # > 48.0° forward torso inclination = form alert
+SQUAT_TARGET_DEPTH_DEG = setting("exercises.squat.target_depth_deg", 80.0)  # >= 80.0° knee flexion = parallel target depth
+SQUAT_MAX_TORSO_LEAN_DEG = setting("exercises.squat.max_torso_lean_deg", 48.0)  # > 48.0° forward torso inclination = form alert
 ARM_RAISE_MIN_DEG = 55.0          # >= 55.0° from vertical downward = arms raised forward
 HANDS_HOLD_START_SEC = 0.35       # Hold hands forward for 0.35s to unlock exercise
-MIN_SQUAT_REP_SEC = 0.8           # Minimum valid rep duration
+MIN_SQUAT_REP_SEC = setting("exercises.squat.min_rep_sec", 0.8)  # Minimum valid rep duration
 
 
 def is_valid_standing_squat_person(pf: Optional[base.PoseFrame]) -> bool:
@@ -263,7 +264,7 @@ class SquatSession:
                     self.state = "READY"
                     self.banner_text = "HANDS READY - DESCEND INTO SQUAT"
                     self.banner_level = "good"
-                    self.tip_text = "Exercise started! Push hips back and squat down to parallel (>= 80 deg)."
+                    self.tip_text = f"Exercise started! Push hips back and squat down to parallel (>= {SQUAT_TARGET_DEPTH_DEG:.0f} deg)."
                     self._speak("Ready, begin squats")
             else:
                 self._hands_hold_sec = 0.0
@@ -292,7 +293,7 @@ class SquatSession:
                 self.banner_level = "info"
                 self.tip_text = (
                     "Keep hands extended forward, push hips backward first, and bend knees "
-                    "until knee flexion reaches >= 80 deg."
+                    f"until knee flexion reaches >= {SQUAT_TARGET_DEPTH_DEG:.0f} deg."
                 )
 
         elif self.state == "DESCENDING":
@@ -301,25 +302,25 @@ class SquatSession:
             self._max_lean_in_rep = max(self._max_lean_in_rep, lean)
 
             if not m.posture_ok:
-                self.banner_text = f"EXCESSIVE TORSO LEAN ({lean:.0f} deg > 48 deg)"
+                self.banner_text = f"EXCESSIVE TORSO LEAN ({lean:.0f} deg > {SQUAT_MAX_TORSO_LEAN_DEG:.0f} deg)"
                 self.banner_level = "alert"
-                self.tip_text = "Keep your chest proud and maintain neutral torso alignment (<= 48 deg)."
+                self.tip_text = f"Keep your chest proud and maintain neutral torso alignment (<= {SQUAT_MAX_TORSO_LEAN_DEG:.0f} deg)."
                 self._speak("Keep your chest up")
             elif k_flex >= SQUAT_TARGET_DEPTH_DEG:
                 self.state = "PARALLEL DEPTH"
                 self._depth_reached_in_rep = True
                 self.banner_text = "GOOD SQUAT DEPTH - DRIVE UP"
                 self.banner_level = "good"
-                self.tip_text = "Parallel depth reached (>= 80 deg)! Drive through your heels to stand tall."
+                self.tip_text = f"Parallel depth reached (>= {SQUAT_TARGET_DEPTH_DEG:.0f} deg)! Drive through your heels to stand tall."
                 self._speak("Good depth, drive up")
             elif k_flex <= SQUAT_STAND_MAX_FLEX_DEG:
                 self.state = "READY"
-                self.banner_text = "SHALLOW REP - SQUAT LOWER (>= 80 DEG)"
+                self.banner_text = f"SHALLOW REP - SQUAT LOWER (>= {SQUAT_TARGET_DEPTH_DEG:.0f} DEG)"
                 self.banner_level = "warn"
-                self.tip_text = "Descend until knee flexion reaches at least 80 degrees before standing up."
+                self.tip_text = f"Descend until knee flexion reaches at least {SQUAT_TARGET_DEPTH_DEG:.0f} degrees before standing up."
                 self._speak("Squat lower to parallel")
             else:
-                self.banner_text = f"DESCENDING - KNEE FLEXION {k_flex:.0f} / 80 DEG"
+                self.banner_text = f"DESCENDING - KNEE FLEXION {k_flex:.0f} / {SQUAT_TARGET_DEPTH_DEG:.0f} DEG"
                 self.banner_level = "info"
                 self.tip_text = "Align your body with the dotted blue ghost and lower hips to parallel."
 

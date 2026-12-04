@@ -8,9 +8,8 @@ WETRAT POSTURE COACH - PATIENT DASHBOARD SCREEN
 - Integrates `DOCTOR ASSIGNED EXERCISES` at the bottom-left of the Training
   Workspace so patients can view prescribed protocols and launch any assigned
   exercise with one click.
-- Parses accurate hold durations for Single-Leg Stance and Plank Hold from CSV
-  logs (`Correct-posture duration (s)` / `Total airborne duration (s)` /
-  `Total hold duration (s)`).
+- Reads saved trial CSVs through `doctor_storage.read_trial_row`, which knows
+  the column names each coach writes.
 - 100% Ubuntu 22.04 X11 / libXft safe BMP typography.
 """
 from __future__ import annotations
@@ -25,11 +24,12 @@ from typing import Any, Callable, Dict, List, Optional
 from core.remote_server import REMOTE_SHARE_MANAGER
 from gui.doctor_storage import (
     TRIAL_CSV_SOURCES,
-    _safe_float,
     build_patient_clinical_summary,
     export_patient_clinical_pdf,
+    format_angle,
     get_doctor_recommendations,
     get_patient_assigned_exercises,
+    read_trial_row,
     stamp_untagged_csv_rows,
 )
 
@@ -904,53 +904,23 @@ class PatientDashboardScreen(tk.Frame):
                         raw_dt = str(
                             row.get("Date and time") or row.get("Timestamp") or row.get("Date") or "--"
                         ).strip()
-                        side = str(row.get("Facing direction") or row.get("Foot / Side") or "RIGHT").strip()
+                        side = str(row.get("Facing direction") or row.get("Walking direction") or row.get("Foot / Side") or "RIGHT").strip()
 
+                        vals = read_trial_row(ex_name, row)
+                        angle_txt = format_angle(vals["angle"])
                         if ex_name == "Single-Leg Stance":
-                            valid_dur = _safe_float(
-                                row.get("Correct-posture duration (s)")
-                                or row.get("Hold duration (s)")
-                                or row.get("Duration (s)"),
-                                0.0,
-                            )
-                            tot_dur = _safe_float(row.get("Total airborne duration (s)"), valid_dur)
-                            disp_dur = valid_dur if valid_dur > 0.0 else tot_dur
-                            ang = _safe_float(row.get("Max spine tilt (deg)"), 4.0)
-                            detail = f"{disp_dur:.1f}s hold (Spine Tilt: {ang:.1f}°)"
-                            reps_add = 0
-                            holds_add = 1
+                            detail = f"{vals['hold_s']:.1f}s hold (Spine Tilt: {angle_txt})"
+                            reps_add, holds_add = 0, 1
                         elif ex_name == "Bodyweight Squat":
-                            rep_n = int(_safe_float(row.get("Rep number"), 1.0))
-                            ang = _safe_float(row.get("Peak knee flexion (deg)"), 85.0)
-                            detail = f"Rep #{rep_n} (Knee Flexion: {ang:.1f}°)"
-                            reps_add = 1
-                            holds_add = 0
+                            detail = f"Rep #{vals['rep']} (Knee Flexion: {angle_txt})"
+                            reps_add, holds_add = 1, 0
                         elif ex_name == "Plank Hold":
-                            valid_dur = _safe_float(
-                                row.get("Correct-posture duration (s)")
-                                or row.get("Hold duration (s)")
-                                or row.get("Duration (s)"),
-                                0.0,
-                            )
-                            tot_dur = _safe_float(row.get("Total hold duration (s)"), valid_dur)
-                            disp_dur = valid_dur if valid_dur > 0.0 else tot_dur
-                            ang = _safe_float(row.get("Mean body angle (deg)"), 178.0)
-                            detail = f"{disp_dur:.1f}s hold (Body Line: {ang:.1f}°)"
-                            reps_add = 0
-                            holds_add = 1
+                            detail = f"{vals['hold_s']:.1f}s hold (Body Line: {angle_txt})"
+                            reps_add, holds_add = 0, 1
                         else:
-                            steps = int(_safe_float(row.get("Steps") or row.get("Step count"), 0.0))
-                            ang = _safe_float(row.get("Mean spine tilt (deg)"), 3.5)
-                            detail = f"{steps} steps (Spine Tilt: {ang:.1f}°)"
-                            reps_add = max(1, steps)
-                            holds_add = 0
-
-                        status_raw = str(row.get("Status") or "PASS").strip()
-                        passed = (
-                            "PASS" in status_raw.upper()
-                            or "VALID" in status_raw.upper()
-                            or "GOOD" in status_raw.upper()
-                        )
+                            detail = f"{vals['steps']} steps (Spine Tilt: {angle_txt})"
+                            reps_add, holds_add = max(1, vals["steps"]), 0
+                        passed = vals["passed"]
                         rows_out.append(
                             {
                                 "raw_dt": raw_dt,

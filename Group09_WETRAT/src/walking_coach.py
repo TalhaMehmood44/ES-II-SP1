@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 
 import single_leg_stance_coach as base
+from core.settings import setting
 
 WALKING_CSV_PATH = "walking_trials.csv"
 
@@ -36,13 +37,13 @@ MIN_WALK_VISIBILITY = 0.55
 MIN_STANDING_HEIGHT = 0.34
 
 BACK_IDEAL_MAX_DEG = 5.0
-BACK_WARN_MAX_DEG = 10.0
+BACK_WARN_MAX_DEG = setting("exercises.walking.max_spine_tilt_deg", 10.0)
 
 NECK_FORWARD_MAX_DEG = 26.0
 GAZE_DOWN_RATIO_MAX = 0.42
 
 STEP_MOTION_MIN_NORM = 0.12
-MIN_STEP_INTERVAL_SEC = 0.32
+MIN_STEP_INTERVAL_SEC = setting("exercises.walking.min_step_gap_sec", 0.32)
 MIN_PASS_STEPS = 4
 PAUSE_SAVE_TIMEOUT_SEC = 4.0
 

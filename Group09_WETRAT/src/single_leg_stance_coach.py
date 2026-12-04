@@ -27,6 +27,8 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+from core.settings import setting
+
 # ---- Shared MediaPipe Pose Landmark Indices ----------------------------------
 NOSE = 0
 L_EAR, R_EAR = 7, 8
@@ -53,11 +55,13 @@ MIN_VISIBILITY = 0.50
 MIN_STANDING_SPAN = 0.34
 
 SPINE_IDEAL_DEG = 5.0          # <= 5° from vertical = ideal upright
-SPINE_MAX_DEG = 10.0           # > 10° forward/backward lean = posture alert
+SPINE_MAX_DEG = setting("exercises.single_leg_stance.max_spine_tilt_deg", 10.0)  # > 10° forward/backward lean = posture alert
 ANKLE_LIFT_MIN_NORM = 0.11     # Minimum vertical ankle separation / torso length
 KNEE_LIFT_MIN_DEG = 32.0       # Minimum lifted knee flexion if foot tucked back
 SUPPORT_KNEE_MAX_DEG = 26.0    # Standing leg must remain extended/stable
-MIN_VALID_TRIAL_SEC = 1.5      # Minimum valid airborne hold to log a trial
+POSE_MIN_DETECTION = setting("pose.min_detection_confidence", 0.5)
+POSE_MIN_TRACKING = setting("pose.min_tracking_confidence", 0.5)
+MIN_VALID_TRIAL_SEC = setting("exercises.single_leg_stance.min_hold_sec", 1.5)  # Minimum valid airborne hold to log a trial
 
 
 def clip(val: float, lo: float, hi: float) -> float:
@@ -105,8 +109,8 @@ class PoseDetector:
                 model_complexity=1,
                 smooth_landmarks=True,
                 enable_segmentation=False,
-                min_detection_confidence=0.5,
-                min_tracking_confidence=0.5,
+                min_detection_confidence=POSE_MIN_DETECTION,
+                min_tracking_confidence=POSE_MIN_TRACKING,
             )
             self._mode = "solutions"
         else:
@@ -120,9 +124,9 @@ class PoseDetector:
                     base_options=BaseOptions(model_asset_path=task_path),
                     running_mode=VisionRunningMode.VIDEO,
                     num_poses=1,
-                    min_pose_detection_confidence=0.5,
-                    min_pose_presence_confidence=0.5,
-                    min_tracking_confidence=0.5,
+                    min_pose_detection_confidence=POSE_MIN_DETECTION,
+                    min_pose_presence_confidence=POSE_MIN_DETECTION,
+                    min_tracking_confidence=POSE_MIN_TRACKING,
                 )
                 self._landmarker = PoseLandmarker.create_from_options(opts)
                 self._mode = "tasks"
@@ -523,7 +527,7 @@ class SingleLegStanceSession:
             self.correct_duration_sec += dt
             self.form_status = "GOOD"
             self.status_banner = f"IDEAL SIDE BALANCE ({m.lifted_leg} UP) | {self.correct_duration_sec:.1f}s"
-            self.tip_text = f"Great upright spine ({sp:.1f}°) in {self.facing_dir} profile! Hold >= 1.5s then touch down to log."
+            self.tip_text = f"Great upright spine ({sp:.1f}°) in {self.facing_dir} profile! Hold >= {MIN_VALID_TRIAL_SEC:.1f}s then touch down to log."
             if int(self.correct_duration_sec) in (2, 5, 10) and abs(self.correct_duration_sec - round(self.correct_duration_sec)) < 0.08:
                 self._say(f"HOLD_{int(self.correct_duration_sec)}", "Great upright balance. Keep holding steady.", now, priority=1)
 

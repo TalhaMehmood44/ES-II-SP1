@@ -19,6 +19,8 @@ import secrets
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.settings import setting
+
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -55,8 +57,8 @@ DEFAULT_PROTOCOL: List[Dict[str, Any]] = [
         "enabled": True,
         "sets": 3,
         "target": "20s hold",
-        "rule": "Spine tilt <= 10 deg; eyes forward",
-        "rules": "Spine tilt <= 10 deg; eyes forward",
+        "rule": f"Spine tilt <= {setting('exercises.single_leg_stance.max_spine_tilt_deg', 10.0):.0f} deg; eyes forward",
+        "rules": f"Spine tilt <= {setting('exercises.single_leg_stance.max_spine_tilt_deg', 10.0):.0f} deg; eyes forward",
     },
     {
         "key": "squat",
@@ -65,8 +67,8 @@ DEFAULT_PROTOCOL: List[Dict[str, Any]] = [
         "enabled": True,
         "sets": 3,
         "target": "10 reps",
-        "rule": "Slow controlled tempo; knee flexion ~98 deg",
-        "rules": "Slow controlled tempo; knee flexion ~98 deg",
+        "rule": f"Slow controlled tempo; knee flexion >= {setting('exercises.squat.target_depth_deg', 80.0):.0f} deg",
+        "rules": f"Slow controlled tempo; knee flexion >= {setting('exercises.squat.target_depth_deg', 80.0):.0f} deg",
     },
     {
         "key": "plank",
@@ -75,8 +77,8 @@ DEFAULT_PROTOCOL: List[Dict[str, Any]] = [
         "enabled": True,
         "sets": 2,
         "target": "30s hold",
-        "rule": "Straight body line 166-194 deg",
-        "rules": "Straight body line 166-194 deg",
+        "rule": f"Straight body line {setting('exercises.plank.min_body_angle_deg', 166.0):.0f}-{setting('exercises.plank.max_body_angle_deg', 194.0):.0f} deg",
+        "rules": f"Straight body line {setting('exercises.plank.min_body_angle_deg', 166.0):.0f}-{setting('exercises.plank.max_body_angle_deg', 194.0):.0f} deg",
     },
     {
         "key": "walking",
@@ -99,6 +101,50 @@ def _safe_float(val: Any, default: float = 0.0) -> float:
         return float(s) if s else default
     except Exception:
         return default
+
+
+# Column names each coach writes (see the FIELDS list of each *CsvRecorder),
+# followed by names used by older versions of the app.
+_HOLD_COLUMNS: Dict[str, Tuple[str, ...]] = {
+    "Single-Leg Stance": ("Valid upright hold (s)", "Correct-posture duration (s)", "Total airborne (s)"),
+    "Plank Hold": ("Valid hold (s)", "Correct-posture duration (s)", "Total duration (s)"),
+}
+_ANGLE_COLUMNS: Dict[str, Tuple[str, ...]] = {
+    "Single-Leg Stance": ("Average spine angle (deg)", "Max spine tilt (deg)"),
+    "Bodyweight Squat": ("Peak knee flexion (deg)",),
+    "Plank Hold": ("Average alignment (deg)", "Mean body angle (deg)"),
+    "Walking Posture": ("Average back angle (deg)", "Mean spine tilt (deg)"),
+}
+# Saved statuses that mean "posture problem": squat LEAN_WARN, walking COMPLETED_WITH_ALERT.
+_REVIEW_WORDS = ("WARN", "ALERT", "FAIL", "REVIEW")
+
+
+def _first_number(row: Dict[str, Any], columns: Tuple[str, ...]) -> Optional[float]:
+    for col in columns:
+        val = row.get(col)
+        if val not in (None, ""):
+            try:
+                return float(val)
+            except ValueError:
+                continue
+    return None
+
+
+def read_trial_row(ex_name: str, row: Dict[str, Any]) -> Dict[str, Any]:
+    """Reads the values of one saved trial row. The dashboards, the remote dashboard and the
+    PDF all use this, so a column rename only needs changing here. A missing angle is None."""
+    status = str(row.get("Status") or "").strip().upper()
+    return {
+        "hold_s": _first_number(row, _HOLD_COLUMNS.get(ex_name, ())) or 0.0,
+        "angle": _first_number(row, _ANGLE_COLUMNS.get(ex_name, ())),
+        "rep": int(_safe_float(row.get("Rep number"), 1.0)),
+        "steps": int(_safe_float(row.get("Step count") or row.get("Steps"), 0.0)),
+        "passed": not any(word in status for word in _REVIEW_WORDS),
+    }
+
+
+def format_angle(angle: Optional[float]) -> str:
+    return "--" if angle is None else f"{angle:.1f}°"
 
 
 def _read_json_file(path: str, default: Any) -> Any:
@@ -635,53 +681,18 @@ def build_patient_clinical_summary(
                     raw_dt = str(
                         row.get("Date and time") or row.get("Timestamp") or row.get("Date") or "--"
                     ).strip()
-                    side = str(row.get("Facing direction") or row.get("Foot / Side") or "RIGHT").strip()
+                    side = str(row.get("Facing direction") or row.get("Walking direction") or row.get("Foot / Side") or "RIGHT").strip()
 
-                    if ex_name == "Single-Leg Stance":
-                        valid_dur = _safe_float(
-                            row.get("Correct-posture duration (s)")
-                            or row.get("Hold duration (s)")
-                            or row.get("Duration (s)"),
-                            0.0,
-                        )
-                        tot_dur = _safe_float(row.get("Total airborne duration (s)"), valid_dur)
-                        disp_dur = valid_dur if valid_dur > 0.0 else tot_dur
-                        ang = _safe_float(row.get("Max spine tilt (deg)"), 4.0)
-                        reps_hold = f"{disp_dur:.1f}s hold"
-                        peak_angle = f"{ang:.1f}°"
-                        angle_val = round(ang, 1)
-                    elif ex_name == "Bodyweight Squat":
-                        rep_n = int(_safe_float(row.get("Rep number"), 1.0))
-                        ang = _safe_float(row.get("Peak knee flexion (deg)"), 85.0)
-                        reps_hold = f"Rep #{rep_n}"
-                        peak_angle = f"{ang:.1f}°"
-                        angle_val = round(ang, 1)
-                    elif ex_name == "Plank Hold":
-                        valid_dur = _safe_float(
-                            row.get("Correct-posture duration (s)")
-                            or row.get("Hold duration (s)")
-                            or row.get("Duration (s)"),
-                            0.0,
-                        )
-                        tot_dur = _safe_float(row.get("Total hold duration (s)"), valid_dur)
-                        disp_dur = valid_dur if valid_dur > 0.0 else tot_dur
-                        ang = _safe_float(row.get("Mean body angle (deg)"), 178.0)
-                        reps_hold = f"{disp_dur:.1f}s hold"
-                        peak_angle = f"{ang:.1f}°"
-                        angle_val = round(ang, 1)
+                    vals = read_trial_row(ex_name, row)
+                    if ex_name == "Bodyweight Squat":
+                        reps_hold = f"Rep #{vals['rep']}"
+                    elif ex_name == "Walking Posture":
+                        reps_hold = f"{vals['steps']} steps"
                     else:
-                        steps = int(_safe_float(row.get("Steps") or row.get("Step count"), 0.0))
-                        ang = _safe_float(row.get("Mean spine tilt (deg)"), 3.5)
-                        reps_hold = f"{steps} steps"
-                        peak_angle = f"{ang:.1f}°"
-                        angle_val = round(ang, 1)
-
-                    status_raw = str(row.get("Status") or "PASS").strip()
-                    passed = (
-                        "PASS" in status_raw.upper()
-                        or "VALID" in status_raw.upper()
-                        or "GOOD" in status_raw.upper()
-                    )
+                        reps_hold = f"{vals['hold_s']:.1f}s hold"
+                    peak_angle = format_angle(vals["angle"])
+                    angle_val = round(vals["angle"] or 0.0, 1)
+                    passed = vals["passed"]
                     trials.append(
                         {
                             "date": raw_dt.split(" ")[0],

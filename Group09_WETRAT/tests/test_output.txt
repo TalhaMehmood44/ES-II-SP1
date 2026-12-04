@@ -1,0 +1,30 @@
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-8.3.4, pluggy-1.7.0 -- python3
+rootdir: Group09_WETRAT
+collecting ... collected 23 items
+
+tests/test_accounts.py::test_patient_accounts PASSED                     [  4%]
+tests/test_accounts.py::test_doctor_accounts PASSED                      [  8%]
+tests/test_accounts.py::test_exercise_plans PASSED                       [ 13%]
+tests/test_config_and_synthetic.py::test_config_loading PASSED           [ 17%]
+tests/test_config_and_synthetic.py::test_synthetic_demo_counts_squat_reps PASSED [ 21%]
+tests/test_geometry.py::test_angle_3pts PASSED                           [ 26%]
+tests/test_geometry.py::test_person_in_view_checks PASSED                [ 30%]
+tests/test_plank.py::test_body_line_angle_straight_sag_and_pike PASSED   [ 34%]
+tests/test_plank.py::test_good_hold_is_saved_only_after_two_seconds PASSED [ 39%]
+tests/test_plank.py::test_sagging_hips_are_flagged_and_not_counted PASSED [ 43%]
+tests/test_reports.py::test_saved_values_reach_the_clinical_summary PASSED [ 47%]
+tests/test_reports.py::test_posture_warnings_are_marked_for_review PASSED [ 52%]
+tests/test_reports.py::test_clinical_pdf_is_created PASSED               [ 56%]
+tests/test_single_leg_stance.py::test_detects_lifted_leg_and_facing_direction PASSED [ 60%]
+tests/test_single_leg_stance.py::test_upright_hold_then_touch_down_saves_a_trial PASSED [ 65%]
+tests/test_single_leg_stance.py::test_leaning_pauses_the_hold_and_no_trial_is_saved PASSED [ 69%]
+tests/test_squat.py::test_start_needs_a_person_and_held_raised_hands PASSED [ 73%]
+tests/test_squat.py::test_full_depth_reps_are_counted_and_logged PASSED  [ 78%]
+tests/test_squat.py::test_shallow_or_rushed_squats_are_not_counted PASSED [ 82%]
+tests/test_squat.py::test_forward_lean_alerts_and_is_logged PASSED       [ 86%]
+tests/test_walking.py::test_back_angle_zones PASSED                      [ 91%]
+tests/test_walking.py::test_step_counting_and_cadence PASSED             [ 95%]
+tests/test_walking.py::test_pass_status_rules PASSED                     [100%]
+
+============================== 23 passed in 7.58s ==============================

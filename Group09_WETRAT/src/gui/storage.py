@@ -2,7 +2,6 @@ import hashlib
 import json
 import os
 from typing import Dict, Optional, Tuple
-from core.report_exporter import export_history_report, load_unified_trials
 
 USERS_DB_PATH = "patients_db.json"
 
@@ -69,6 +68,3 @@ def authenticate_patient(username: str, password: str) -> Tuple[bool, str, Optio
             return False, "Incorrect password.", None
     return False, "Account not found. Please register first.", None
 
-
-def load_exercise_history():
-    return load_unified_trials("ALL")

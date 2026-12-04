@@ -1,6 +1,17 @@
 import tkinter as tk
 from typing import Dict, List, Tuple
 
+from core.settings import setting
+
+# Same settings the coaches use, so the rules shown match what is checked.
+_STANCE_TILT = setting("exercises.single_leg_stance.max_spine_tilt_deg", 10.0)
+_STANCE_HOLD = setting("exercises.single_leg_stance.min_hold_sec", 1.5)
+_SQUAT_DEPTH = setting("exercises.squat.target_depth_deg", 80.0)
+_SQUAT_LEAN = setting("exercises.squat.max_torso_lean_deg", 48.0)
+_PLANK_MIN = setting("exercises.plank.min_body_angle_deg", 166.0)
+_PLANK_MAX = setting("exercises.plank.max_body_angle_deg", 194.0)
+_WALK_TILT = setting("exercises.walking.max_spine_tilt_deg", 10.0)
+
 
 EXERCISE_GUIDES: Dict[str, dict] = {
     "single_leg_stance": {
@@ -12,13 +23,13 @@ EXERCISE_GUIDES: Dict[str, dict] = {
         "pass_rules": [
             ("1. SIDE-PROFILE FULL VIEW:", "Stand sideways 2-3 m back so head, shoulders, hips, knees, and ankles are visible."),
             ("2. CLEAN FOOT LIFT:", "Lift one ankle off the floor (>= 11% torso height) while keeping the standing leg straight."),
-            ("3. UPRIGHT SAGITTAL SPINE:", "Keep spine vertical within <= 5.0 deg ideal (<= 10.0 deg max forward/back lean)."),
-            ("4. MINIMUM HOLD DURATION:", "Hold valid balance for >= 1.5s before placing the foot down to log a trial."),
+            ("3. UPRIGHT SAGITTAL SPINE:", f"Keep spine vertical within <= 5.0 deg ideal (<= {_STANCE_TILT:.1f} deg max forward/back lean)."),
+            ("4. MINIMUM HOLD DURATION:", f"Hold valid balance for >= {_STANCE_HOLD:.1f}s before placing the foot down to log a trial."),
         ],
         "fail_rules": [
-            ("FORWARD / BACKWARD LEAN:", "Torso leans > 10.0 deg forward or backward (pauses valid hold timer)."),
+            ("FORWARD / BACKWARD LEAN:", f"Torso leans > {_STANCE_TILT:.1f} deg forward or backward (pauses valid hold timer)."),
             ("STANDING KNEE COLLAPSE:", "Standing knee bends > 26.0 deg instead of staying tall and stable."),
-            ("EARLY FOOT TOUCHDOWN:", "Lifted foot touches the floor before 1.5s (trial is not saved)."),
+            ("EARLY FOOT TOUCHDOWN:", f"Lifted foot touches the floor before {_STANCE_HOLD:.1f}s (trial is not saved)."),
         ],
         "tips": [
             "Use the Facing: LEFT / RIGHT button (or Auto-Dir) to match which side you face.",
@@ -35,17 +46,17 @@ EXERCISE_GUIDES: Dict[str, dict] = {
         "title": "Bodyweight Squat (Side-View LEFT / RIGHT Profile)",
         "description": (
             "Stand sideways (LEFT or RIGHT profile) 2 to 3 meters from the camera. "
-            "Hinge hips back and bend both knees smoothly to >= 80 deg flexion, pause briefly, and stand up tall."
+            f"Hinge hips back and bend both knees smoothly to >= {_SQUAT_DEPTH:.0f} deg flexion, pause briefly, and stand up tall."
         ),
         "pass_rules": [
             ("1. UPRIGHT START POSE:", "Begin standing tall with knee flexion <= 25.0 deg."),
-            ("2. TARGET SQUAT DEPTH:", "Descend smoothly until knee flexion reaches >= 80.0 deg (parallel depth)."),
-            ("3. CONTROLLED TORSO LEAN:", "Keep chest lifted so forward torso inclination stays <= 48.0 deg."),
+            ("2. TARGET SQUAT DEPTH:", f"Descend smoothly until knee flexion reaches >= {_SQUAT_DEPTH:.1f} deg (parallel depth)."),
+            ("3. CONTROLLED TORSO LEAN:", f"Keep chest lifted so forward torso inclination stays <= {_SQUAT_LEAN:.1f} deg."),
             ("4. FULL STANDING LOCKOUT:", "Return smoothly to standing (<= 25.0 deg knee flexion) to count 1 valid rep."),
         ],
         "fail_rules": [
-            ("SHALLOW DEPTH:", "Standing back up before reaching 80.0 deg knee flexion (rep not counted)."),
-            ("EXCESSIVE FORWARD LEAN:", "Chest collapses forward > 48.0 deg during descent or ascent."),
+            ("SHALLOW DEPTH:", f"Standing back up before reaching {_SQUAT_DEPTH:.1f} deg knee flexion (rep not counted)."),
+            ("EXCESSIVE FORWARD LEAN:", f"Chest collapses forward > {_SQUAT_LEAN:.1f} deg during descent or ascent."),
         ],
         "tips": [
             "Keep your body strictly sideways (LEFT or RIGHT profile) so knee and hip angles are exact.",
@@ -66,13 +77,13 @@ EXERCISE_GUIDES: Dict[str, dict] = {
         ),
         "pass_rules": [
             ("1. SIDE-PROFILE FULL VIEW:", "Align body horizontally across frame in Toes or Knees mode."),
-            ("2. STRAIGHT 180 DEG BODY LINE:", "Keep shoulder-hip-ankle (or knee) angle within 166.0 - 194.0 deg."),
+            ("2. STRAIGHT 180 DEG BODY LINE:", f"Keep shoulder-hip-ankle (or knee) angle within {_PLANK_MIN:.1f} - {_PLANK_MAX:.1f} deg."),
             ("3. NEUTRAL HEAD & NECK:", "Look down at the mat so your neck stays inline with your spine."),
             ("4. CONTINUOUS HOLD:", "Hold >= 2.0s; click Finish to save set records to plank_trials.csv."),
         ],
         "fail_rules": [
-            ("HIP SAG (< 166.0 deg):", "Hips drop toward the floor, overloading the lower back."),
-            ("HIP PIKE (> 194.0 deg):", "Hips lift high into an inverted-V, reducing core engagement."),
+            (f"HIP SAG (< {_PLANK_MIN:.1f} deg):", "Hips drop toward the floor, overloading the lower back."),
+            (f"HIP PIKE (> {_PLANK_MAX:.1f} deg):", "Hips lift high into an inverted-V, reducing core engagement."),
         ],
         "tips": [
             "Brace abs and squeeze glutes to lock hips onto the 180 deg dark-blue ghost line.",
@@ -98,8 +109,8 @@ EXERCISE_GUIDES: Dict[str, dict] = {
             ("4. AUTO-SAVE ON PAUSE:", "Stand still for 4.0s (or click Save & Reset Session) to log pass to CSV."),
         ],
         "fail_rules": [
-            ("SPINE ALERT (> 10.0 deg):", "Slouching forward or leaning backward past 10.0 deg triggers red alert."),
-            ("MILD LEAN (5.1 - 10.0 deg):", "Triggers amber warning to stand taller inside the +/-5 deg zone."),
+            (f"SPINE ALERT (> {_WALK_TILT:.1f} deg):", f"Slouching forward or leaning backward past {_WALK_TILT:.1f} deg triggers red alert."),
+            (f"MILD LEAN (5.1 - {_WALK_TILT:.1f} deg):", "Triggers amber warning to stand taller inside the +/-5 deg zone."),
             ("LOOKING DOWN AT FEET:", "Chin drops downward, triggering a face-alignment cue."),
         ],
         "tips": [

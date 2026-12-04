@@ -1,33 +1,32 @@
-app:
-  title: "WETRAT — Walking & Exercise Posture Coach"
-  teaching_prototype_notice: "Educational prototype only — not a certified medical device."
+# WETRAT settings. Every value below is read by the app (through src/core/settings.py).
+# Delete a line to use the built-in default, which is the value shown here.
+# Restart the app after a change.
 
 camera:
-  device_index: 0
-  width: 640
+  width: 640                 # requested webcam resolution (the camera itself is found automatically)
   height: 480
-  fps: 30
-  synthetic_mode: false
-  synthetic_data_path: "data/sample_landmarks.json"
+  synthetic_mode: false      # true = use the animated test figure instead of a webcam (same as --synthetic)
 
-pose:
-  min_detection_confidence: 0.6
-  min_tracking_confidence: 0.6
+pose:                        # MediaPipe Pose: how sure it must be before it reports / keeps tracking a person
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
 
 exercises:
   squat:
-    min_knee_angle_deg: 100.0
-    standing_knee_angle_deg: 160.0
+    target_depth_deg: 80.0       # knee flexion needed for a rep to count
+    max_torso_lean_deg: 48.0     # more forward lean than this = form alert
+    min_rep_sec: 0.8             # faster reps are not counted
   single_leg_stance:
-    max_spine_tilt_deg: 10.0
-    min_ankle_lift_norm: 0.04
+    max_spine_tilt_deg: 10.0     # more lean than this pauses the hold
+    min_hold_sec: 1.5            # shorter holds are not saved as a trial
   plank:
-    min_body_angle_deg: 166.0
-    max_body_angle_deg: 194.0
+    min_body_angle_deg: 166.0    # below = hips sagging
+    max_body_angle_deg: 194.0    # above = hips piked
+    min_set_sec: 2.0             # shorter holds are not saved as a set
   walking:
-    max_spine_tilt_deg: 10.0
-    step_cadence_min_gap_s: 0.35
+    max_spine_tilt_deg: 10.0     # more lean than this = posture alert
+    min_step_gap_sec: 0.32       # two steps closer together than this count as one (camera jitter)
 
-server:
-  remote_dashboard_host: "0.0.0.0"
+server:                          # remote patient dashboard
+  remote_dashboard_host: "0.0.0.0"   # 0.0.0.0 = reachable from other devices on the network; 127.0.0.1 = this PC only
   remote_dashboard_port: 5000

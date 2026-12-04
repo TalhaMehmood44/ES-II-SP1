@@ -5,6 +5,8 @@ from typing import List, Optional, Tuple
 import cv2
 import numpy as np
 
+from core.settings import setting
+
 _ACTIVE_MANAGER: Optional["SmartCameraManager"] = None
 _LAST_RELEASE_T: float = 0.0
 
@@ -18,9 +20,9 @@ class SmartCameraManager:
     4. Automatically falls back to the Built-in Laptop Color Camera if unplugged.
     """
 
-    def __init__(self, width: int = 640, height: int = 480, fps: int = 30, **_kwargs) -> None:
-        self.width = width
-        self.height = height
+    def __init__(self, width: Optional[int] = None, height: Optional[int] = None, fps: int = 30, **_kwargs) -> None:
+        self.width = width or setting("camera.width", 640)
+        self.height = height or setting("camera.height", 480)
         self.fps = fps
 
         self.cap: Optional[cv2.VideoCapture] = None

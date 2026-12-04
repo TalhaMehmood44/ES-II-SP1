@@ -1,7 +1,0 @@
-Date and time,Set number,Plank mode,Facing direction,Total duration (s),Valid hold (s),Average alignment (deg),Status,Patient
-2026-12-02 23:09:36,1,Toes,LEFT,6.48,6.05,179.2,IDEAL_STRAIGHT,mr_a
-2026-12-02 23:09:41,2,Toes,LEFT,4.81,3.04,190.2,COMPLETED_VALID,mr_a
-2026-12-02 23:09:56,3,Toes,LEFT,5.19,3.61,192.2,COMPLETED_VALID,mr_a
-2026-12-02 23:10:22,4,Toes,LEFT,15.01,13.57,181.6,IDEAL_STRAIGHT,mr_a
-2026-12-04 02:04:36,1,Toes,LEFT,26.16,12.38,208.6,COMPLETED_VALID,Talha
-2026-12-04 03:50:53,1,Toes,LEFT,12.42,7.50,188.4,COMPLETED_VALID,hamzi

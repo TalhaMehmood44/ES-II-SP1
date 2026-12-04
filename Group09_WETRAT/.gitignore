@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+wget-log*
+
+# Runtime files the app creates while you use it. They hold names, password
+# hashes, an API key and session results, so they must never be submitted.
+src/active_patient.json
+src/active_session.json
+src/doctors_db.json
+src/doctors.json
+src/users_db.json
+src/patients_db.json
+src/prescriptions_db.json
+src/remote_share_config.json
+src/*_trials.csv
+.pytest_cache/
+
+# Local Python virtual environment (do not zip or commit)
+.venv/

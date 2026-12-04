@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 
 import single_leg_stance_coach as base
+from core.settings import setting
 
 PLANK_CSV_PATH = "plank_trials.csv"
 
@@ -30,9 +31,9 @@ PLANK_SKELETON = [
     (24, 26), (26, 28), (28, 32),
 ]
 
-PLANK_IDEAL_MIN_DEG = 166.0   # Below 166° = hip sag (lower back drop)
-PLANK_IDEAL_MAX_DEG = 194.0   # Above 194° = hip pike (hips too high)
-MIN_PLANK_SET_SEC = 2.0
+PLANK_IDEAL_MIN_DEG = setting("exercises.plank.min_body_angle_deg", 166.0)  # Below 166° = hip sag (lower back drop)
+PLANK_IDEAL_MAX_DEG = setting("exercises.plank.max_body_angle_deg", 194.0)  # Above 194° = hip pike (hips too high)
+MIN_PLANK_SET_SEC = setting("exercises.plank.min_set_sec", 2.0)
 
 
 def is_valid_horizontal_plank(pf: Optional[base.PoseFrame]) -> bool:
@@ -218,11 +219,9 @@ class PlankSession:
     def update(self, pf: Optional[base.PoseFrame], now: float, dt: float, w: int, h: int, mirror: bool = True) -> None:
         self.person_valid = is_valid_horizontal_plank(pf)
         if not self.person_valid or pf is None:
-            if self.correct_duration_sec >= MIN_PLANK_SET_SEC:
-                self._finalize_set()
-                self.total_duration_sec = 0.0
-                self.correct_duration_sec = 0.0
-                self._angle_samples.clear()
+            # Saves the set if it was long enough, and always clears the timers so a
+            # too-short attempt is not added to the next set.
+            self.finalize()
             self.form_status = "UNVERIFIED"
             self.status_banner = "GET INTO SIDE-VIEW PLANK ON MAT"
             self.tip_text = f"Lie sideways ({self.facing_dir} profile) on forearms/hands and {self.plank_mode.lower()}."

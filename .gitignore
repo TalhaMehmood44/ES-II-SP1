@@ -1,0 +1,7 @@
+# Kept on your computer only: private runtime data and large reference videos.
+_not_for_submission/
+
+# Local Python virtual environment
+.venv/
+__pycache__/
+*.pyc
